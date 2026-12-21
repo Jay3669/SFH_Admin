@@ -1,0 +1,96 @@
+:root {
+  --input-text-color: #171a24;
+  --input-placeholder-color: #68707d;
+  --input-disabled-text-color: #5c6470;
+  --input-surface-color: #fff;
+  --input-selection-text-color: #fff;
+  --input-selection-background-color: #245c9f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --input-text-color: #f5f7fa;
+    --input-placeholder-color: #b4bdc9;
+    --input-disabled-text-color: #c1c8d2;
+    --input-surface-color: #1c2735;
+    --input-selection-text-color: #fff;
+    --input-selection-background-color: #356cae;
+  }
+}
+
+:root[data-theme="dark"] {
+  --input-text-color: #f5f7fa;
+  --input-placeholder-color: #b4bdc9;
+  --input-disabled-text-color: #c1c8d2;
+  --input-surface-color: #1c2735;
+  --input-selection-text-color: #fff;
+  --input-selection-background-color: #356cae;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]),
+textarea,
+select,
+.MuiInputBase-input,
+.MuiSelect-select,
+.MuiAutocomplete-input {
+  color: var(--input-text-color) !important;
+  -webkit-text-fill-color: var(--input-text-color) !important;
+}
+
+input:disabled:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]),
+textarea:disabled,
+select:disabled,
+.MuiInputBase-input.Mui-disabled,
+.MuiSelect-select.Mui-disabled {
+  color: var(--input-disabled-text-color) !important;
+  -webkit-text-fill-color: var(--input-disabled-text-color) !important;
+  opacity: 1;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"])::placeholder,
+textarea::placeholder,
+.MuiInputBase-input::placeholder,
+.MuiAutocomplete-input::placeholder {
+  color: var(--input-placeholder-color) !important;
+  -webkit-text-fill-color: var(--input-placeholder-color) !important;
+  opacity: 1;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+input:autofill,
+textarea:autofill,
+select:autofill {
+  -webkit-text-fill-color: var(--input-text-color) !important;
+  caret-color: var(--input-text-color);
+  box-shadow: 0 0 0 1000px var(--input-surface-color) inset !important;
+}
+
+input::selection,
+textarea::selection,
+select::selection,
+.MuiInputBase-input::selection {
+  color: var(--input-selection-text-color) !important;
+  background-color: var(--input-selection-background-color) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]),
+  :root:not([data-theme="light"]) textarea,
+  :root:not([data-theme="light"]) select,
+  :root:not([data-theme="light"]) .MuiInputBase-root {
+    background-color: var(--input-surface-color) !important;
+  }
+}
+
+:root[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]),
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] .MuiInputBase-root {
+  background-color: var(--input-surface-color) !important;
+}

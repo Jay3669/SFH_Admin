@@ -1,0 +1,12 @@
+.date-time-settings-warning {
+  position: fixed;
+  z-index: 10000;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 0.6rem 1rem;
+  background: #7f1d1d;
+  color: #fff;
+  text-align: center;
+  font-size: 0.875rem;
+}

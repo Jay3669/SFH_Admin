@@ -1,0 +1,80 @@
+.performance-report-filter {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.performance-report-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.performance-report-filter label {
+  display: grid;
+  width: min(100%, 190px);
+  gap: 7px;
+  color: #5f5e56;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.performance-report-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.performance-report-metrics .operations-metric small {
+  margin-top: 6px;
+  color: var(--color-muted);
+  font-size: 10px;
+  line-height: 1.4;
+  text-transform: none;
+}
+
+.performance-ledger {
+  margin-top: 16px;
+}
+
+.performance-ledger-note {
+  margin: 0 0 14px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.performance-ledger-profit {
+  color: #157347 !important;
+}
+
+.performance-ledger-loss {
+  color: #b42318 !important;
+}
+
+@media (max-width: 980px) {
+  .performance-report-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .performance-report-filter {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .performance-report-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .performance-report-filter {
+    display: none;
+  }
+
+  .performance-ledger {
+    break-inside: avoid;
+  }
+}

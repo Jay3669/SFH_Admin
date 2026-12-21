@@ -1,0 +1,118 @@
+.branch-investment-date-panel {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.branch-investment-date-panel label {
+  display: grid;
+  width: min(100%, 260px);
+  gap: 7px;
+  color: #5f5e56;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.branch-investment-date-panel input {
+  min-height: 40px;
+  padding: 9px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-ink);
+  background: white;
+  font: inherit;
+}
+
+.branch-investment-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.branch-investment-collection-panel,
+.branch-investment-history {
+  margin-top: 16px;
+}
+
+.branch-investment-day-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.branch-investment-day-summary > div {
+  display: grid;
+  gap: 7px;
+  padding: 15px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: #fffdf8;
+}
+
+.branch-investment-day-summary span {
+  color: var(--color-muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.branch-investment-day-summary strong {
+  color: var(--color-ink);
+  font-size: 18px;
+}
+
+.branch-investment-eligibility {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  padding: 13px 15px;
+  border: 1px solid #f0dfc0;
+  border-radius: 10px;
+  color: #76591f;
+  background: #fff8e9;
+}
+
+.branch-investment-eligibility.is-ready {
+  border-color: #cfe4d2;
+  color: #28603a;
+  background: #f0f8f0;
+}
+
+.branch-investment-eligibility p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.branch-investment-eligibility button {
+  flex: 0 0 auto;
+}
+
+.branch-investment-collected {
+  color: #28603a !important;
+  font-weight: 700;
+}
+
+@media (max-width: 860px) {
+  .branch-investment-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .branch-investment-day-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .branch-investment-date-panel,
+  .branch-investment-eligibility {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .branch-investment-metrics {
+    grid-template-columns: 1fr;
+  }
+}
