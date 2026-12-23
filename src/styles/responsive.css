@@ -810,10 +810,10 @@ textarea,
     border: 1px solid rgb(255 255 255 / 54%);
     border-radius: clamp(26px, 5vw, 38px);
     background:
-      radial-gradient(circle at 100% 0%, rgb(244 183 71 / 18%), transparent 34%),
-      rgb(255 253 247 / 66%);
+      radial-gradient(circle at 100% 0%, rgb(244 183 71 / 20%), transparent 34%),
+      rgb(255 253 247 / 46%);
     box-shadow: 0 28px 80px rgb(3 8 18 / 48%);
-    backdrop-filter: blur(28px) saturate(150%);
+    backdrop-filter: blur(32px) saturate(160%);
   }
 
   .login-card {
@@ -880,8 +880,15 @@ textarea,
     height: clamp(62px, 11vw, 86px);
     border-radius: 22px;
     color: #242b3a;
-    background: rgb(255 255 255 / 72%);
     font-size: clamp(15px, 2.2vw, 19px);
+  }
+
+  .login-page .login-form .MuiTextField-root .MuiOutlinedInput-root {
+    background-color: rgb(255 255 255 / 72%) !important;
+  }
+
+  .login-form .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-input:focus-visible {
+    outline: none;
   }
 
   .login-form .MuiOutlinedInput-input {
@@ -915,7 +922,8 @@ textarea,
 
   .login-form .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
     border-width: 2px;
-    border-color: #d68027;
+    border-color: #d68027 !important;
+    box-shadow: 0 0 0 3px rgb(214 128 39 / 16%);
   }
 
   .login-submit.MuiButton-root {
@@ -990,7 +998,7 @@ textarea,
 @media (max-width: 720px) {
   @supports (-webkit-backdrop-filter: blur(1px)) {
     .login-panel {
-      -webkit-backdrop-filter: blur(28px) saturate(150%);
+      -webkit-backdrop-filter: blur(32px) saturate(160%);
     }
   }
 }
