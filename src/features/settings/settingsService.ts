@@ -188,7 +188,12 @@ async function loadApplicationSettings(): Promise<ApplicationSettingsResponse> {
 
   const rows = response.data.filter(isStoredSetting)
   const settings = normalizeApplicationSettings(Object.fromEntries(globalSettingValues(rows)))
-  const nextInvoiceNumber = globalSettingValues(rows).get('nextInvoiceNumber')
+  const rawNextInvoiceNumber = globalSettingValues(rows).get('nextInvoiceNumber')
+  const nextInvoiceNumber = typeof rawNextInvoiceNumber === 'string'
+    ? rawNextInvoiceNumber
+    : typeof rawNextInvoiceNumber === 'number' && Number.isSafeInteger(rawNextInvoiceNumber)
+      ? String(rawNextInvoiceNumber)
+      : undefined
   const updatedAt = settingsTimestamp(rows)
 
   return {
@@ -197,7 +202,7 @@ async function loadApplicationSettings(): Promise<ApplicationSettingsResponse> {
     message: response.message ?? 'Settings retrieved.',
     data: {
       settings,
-      ...(typeof nextInvoiceNumber === 'string' ? { nextInvoiceNumber } : {}),
+      ...(nextInvoiceNumber ? { nextInvoiceNumber } : {}),
       ...(updatedAt ? { settingsUpdatedAt: updatedAt } : {}),
     },
   }
