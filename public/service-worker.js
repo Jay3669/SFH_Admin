@@ -21,7 +21,7 @@ self.addEventListener('push', (event) => {
     icon: payload.icon || '/favicon.svg',
     badge: '/favicon.svg',
     tag: payload.tag || `sfh-notification-${Date.now()}`,
-    renotify: false,
+    renotify: payload.data?.is_reminder === true,
     data: payload.data || {},
   }
 
