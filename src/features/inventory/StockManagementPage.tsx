@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Autocomplete, Checkbox, Chip, TextField, createFilterOptions } from '@mui/material'
 import { AppTooltip } from '../../components/common/Tooltip/AppTooltip'
 import { AutoDismissMessage } from '../../components/common/AutoDismissMessage/AutoDismissMessage'
 import { ConfirmDialog } from '../../components/dialogs/ConfirmDialog'
@@ -13,6 +14,7 @@ import {
   getStockCategories,
   getStockItems,
   getStockMovements,
+  getNextStockSku,
   getStockSummary,
   recordStockMovement,
   restoreStockItem,
@@ -96,6 +98,28 @@ function StockItemName({ name }: { name: string }) {
   )
 }
 
+function StockCategoryImage({ category }: { category: StockCategory }) {
+  const [imageSource, setImageSource] = useState(category.imageUrl || noCategoryImage)
+  const [isLoading, setIsLoading] = useState(true)
+
+  return (
+    <span className="stock-category-image-frame" aria-busy={isLoading}>
+      {isLoading && <span className="stock-category-image-spinner" role="status" aria-label="Loading category image" />}
+      <img
+        className="stock-category-image"
+        src={imageSource}
+        alt={category.imageUrl ? `${category.name} category` : ''}
+        loading="lazy"
+        onLoad={() => setIsLoading(false)}
+        onError={() => {
+          if (imageSource !== noCategoryImage) setImageSource(noCategoryImage)
+          else setIsLoading(false)
+        }}
+      />
+    </span>
+  )
+}
+
 export function StockManagementPage({
   user,
   onLogout,
@@ -164,8 +188,15 @@ export function StockManagementPage({
   }, [filter, page, refreshKey, search, tab])
 
   async function saveItem(input: StockItemInput, item?: StockItem) {
-    if (item) await updateStockItem(item.id, input)
-    else await createStockItem(input)
+    if (item) {
+      const currentBranchIds = item.branchIds ?? []
+      const assignmentsUnchanged = input.branchIds.length === currentBranchIds.length
+        && input.branchIds.every((branchId) => currentBranchIds.includes(branchId))
+      const { branchIds, ...itemFields } = input
+      await updateStockItem(item.id, assignmentsUnchanged ? itemFields : { ...itemFields, branchIds })
+    } else {
+      await createStockItem(input)
+    }
     setDialog(null)
     setNotice(item ? 'Stock item updated.' : 'Stock item created.')
     refreshData()
@@ -701,12 +732,7 @@ function CategoriesTable({
             <tr key={category.id}>
               <td>{category.displayOrder}</td>
               <td>
-                <img
-                  className="stock-category-image"
-                  src={category.imageUrl || noCategoryImage}
-                  alt={category.imageUrl ? `${category.name} category` : ''}
-                  onError={(event) => { event.currentTarget.src = noCategoryImage }}
-                />
+                <StockCategoryImage key={category.imageUrl || noCategoryImage} category={category} />
               </td>
               <td><span className="stock-item-name">{category.name}</span></td>
               <td>
@@ -771,6 +797,99 @@ function Modal({
   )
 }
 
+type BranchSelectorOption = {
+  id: string
+  label: string
+  selectAll?: boolean
+}
+
+const filterBranchOptions = createFilterOptions<BranchSelectorOption>({
+  stringify: (option) => option.label,
+})
+
+function BranchMultiSelect({
+  branches,
+  selectedBranchIds,
+  onChange,
+  disabled,
+  error,
+}: {
+  branches: Branch[]
+  selectedBranchIds: string[]
+  onChange: (branchIds: string[]) => void
+  disabled: boolean
+  error?: string
+}) {
+  const branchOptions: BranchSelectorOption[] = branches.map((branch) => ({
+    id: branch.id,
+    label: `${branch.name} (${branch.code})`,
+  }))
+  const allSelected = branchOptions.length > 0 && selectedBranchIds.length === branchOptions.length
+  const selectAllOption: BranchSelectorOption = {
+    id: '__select_all_branches__',
+    label: allSelected ? 'Deselect all branches' : 'Select all branches',
+    selectAll: true,
+  }
+  const selectedOptions = branchOptions.filter((option) => selectedBranchIds.includes(option.id))
+
+  return (
+    <Autocomplete<BranchSelectorOption, true, false, false>
+      multiple
+      disableCloseOnSelect
+      disabled={disabled}
+      options={[selectAllOption, ...branchOptions]}
+      value={selectedOptions}
+      filterOptions={(options, state) => [
+        selectAllOption,
+        ...filterBranchOptions(options.filter((option) => !option.selectAll), state),
+      ]}
+      getOptionLabel={(option) => option.label}
+      isOptionEqualToValue={(option, value) => option.id === value.id}
+      onChange={(_event, selected) => {
+        if (selected.some((option) => option.selectAll)) {
+          onChange(allSelected ? [] : branchOptions.map((option) => option.id))
+          return
+        }
+        onChange(selected.map((option) => option.id))
+      }}
+      renderOption={(props, option, { selected }) => {
+        const { key, ...optionProps } = props
+        const isSelected = option.selectAll ? allSelected : selected
+        const isIndeterminate = Boolean(
+          option.selectAll &&
+          selectedBranchIds.length > 0 &&
+          !allSelected,
+        )
+        return (
+          <li key={key} {...optionProps}>
+            <Checkbox
+              checked={isSelected}
+              indeterminate={isIndeterminate}
+              size="small"
+              disableRipple
+              sx={{ mr: 1, p: 0.5 }}
+            />
+            {option.label}
+          </li>
+        )
+      }}
+      renderValue={(value, getItemProps) => value.map((option, index) => {
+        const { key, ...itemProps } = getItemProps({ index })
+        return <Chip key={key} label={option.label} size="small" {...itemProps} />
+      })}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          placeholder="Search branches"
+          required={selectedBranchIds.length === 0}
+          error={Boolean(error)}
+          helperText={error}
+        />
+      )}
+    />
+  )
+}
+
 function ItemDialog({
   item,
   categories,
@@ -783,28 +902,122 @@ function ItemDialog({
   onSave: (input: StockItemInput, item?: StockItem) => Promise<void>
 }) {
   const [name, setName] = useState(capitalizeFirstLetter(item?.name ?? ''))
-  const [sku, setSku] = useState((item?.sku ?? '').toUpperCase().replace(/[^A-Z0-9]/g, ''))
+  const [sku, setSku] = useState(item?.sku ?? '')
+  const [skuPreview, setSkuPreview] = useState<{
+    categoryId: string
+    nextSku: string | null
+    requiresInitialSku: boolean
+  } | null>(null)
+  const [isLoadingSkuPreview, setIsLoadingSkuPreview] = useState(false)
+  const [skuPreviewError, setSkuPreviewError] = useState('')
   const [imageUrl, setImageUrl] = useState(item?.imageUrl ?? '')
   const [categoryId, setCategoryId] = useState(
     item?.categoryId ?? categories.find((category) => category.name === item?.category)?.id ?? '',
   )
   const [unit, setUnit] = useState(item?.unit ?? 'kg')
   const [reorderLevel, setReorderLevel] = useState(item ? String(item.reorderLevel) : '0')
+  const [branches, setBranches] = useState<Branch[]>([])
+  const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>(() => item?.branchIds ?? [])
+  const [isLoadingBranches, setIsLoadingBranches] = useState(true)
+  const [branchLoadError, setBranchLoadError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    getBranches()
+      .then((response) => {
+        if (!Array.isArray(response.data)) throw new Error('The server did not return a branch list.')
+        if (!active) return
+        const availableBranches = response.data
+        setBranches(availableBranches)
+        const availableIds = new Set(availableBranches.map((branch) => branch.id))
+        if (item) {
+          setSelectedBranchIds((item.branchIds ?? []).filter((id) => availableIds.has(id)))
+        } else {
+          const activeBranchId = getActiveBranchId()
+          setSelectedBranchIds(activeBranchId && availableIds.has(activeBranchId) ? [activeBranchId] : [])
+        }
+        if (availableBranches.length === 0) {
+          setBranchLoadError('No active branches are available to assign.')
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (active) setBranchLoadError(errorText(requestError))
+      })
+      .finally(() => {
+        if (active) setIsLoadingBranches(false)
+      })
+    return () => { active = false }
+  }, [item])
+
+  useEffect(() => {
+    let active = true
+    if (item || !categoryId) return () => { active = false }
+    getNextStockSku(categoryId)
+      .then((preview) => {
+        if (!active) return
+        setSkuPreview({ ...preview, categoryId })
+      })
+      .catch((requestError: unknown) => {
+        if (active) setSkuPreviewError(errorText(requestError))
+      })
+      .finally(() => {
+        if (active) setIsLoadingSkuPreview(false)
+      })
+    return () => { active = false }
+  }, [categoryId, item])
+
+  const currentSkuPreview = skuPreview?.categoryId === categoryId ? skuPreview : null
+  const displayedSku = item?.sku ?? currentSkuPreview?.nextSku ?? sku
+
+  function changeCategory(nextCategoryId: string) {
+    setCategoryId(nextCategoryId)
+    if (!item) {
+      setSku('')
+      setSkuPreview(null)
+      setSkuPreviewError('')
+      setIsLoadingSkuPreview(Boolean(nextCategoryId))
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
+    if (isLoadingBranches) {
+      setError('Wait for the branch list to finish loading.')
+      return
+    }
+    if (branchLoadError) {
+      setError(branchLoadError)
+      return
+    }
+    if (selectedBranchIds.length === 0) {
+      setError('Select at least one branch.')
+      return
+    }
     if (!categoryId) {
       setError('Select a stock category.')
+      return
+    }
+    if (isLoadingSkuPreview) {
+      setError('Wait for the category SKU sequence to finish loading.')
+      return
+    }
+    if (skuPreviewError) {
+      setError(skuPreviewError)
+      return
+    }
+    if (!item && !displayedSku.trim()) {
+      setError('Enter an initial SKU to configure this category sequence.')
       return
     }
     setIsSaving(true)
     try {
       await onSave({
+        branchIds: selectedBranchIds,
         name: name.trim(),
-        sku: sku.trim() || null,
+        sku: displayedSku.trim() || null,
         imageUrl: imageUrl.trim() || null,
         categoryId,
         unit: unit.trim(),
@@ -820,7 +1033,7 @@ function ItemDialog({
   return (
     <Modal
       title={item ? 'Edit stock item' : 'Add stock item'}
-      description="Set the stock item details and low-stock threshold. SKU is optional."
+      description="Set the stock item details and low-stock threshold. New SKUs follow the category sequence."
       onClose={onClose}
     >
       <form className="stock-form sfh-dialog-form" onSubmit={submit}>
@@ -830,10 +1043,28 @@ function ItemDialog({
           </FormField>
           <FormField label="SKU">
             <AppTextField
-              placeholder="Optional SKU"
-              value={sku}
-              onChange={(event) => setSku(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-              slotProps={{ htmlInput: { maxLength: 64, pattern: '[A-Z0-9]*', title: 'Use uppercase letters and numbers only.' } }}
+              placeholder={item ? 'Existing SKU' : 'Select a category first'}
+              required={!item}
+              value={displayedSku}
+              onChange={(event) => setSku(event.target.value.toUpperCase())}
+              error={Boolean(skuPreviewError)}
+              helperText={skuPreviewError || (
+                item
+                  ? 'Existing SKUs cannot be changed.'
+                  : isLoadingSkuPreview
+                    ? 'Loading the category SKU sequence…'
+                    : currentSkuPreview?.nextSku
+                      ? 'Generated automatically from the category sequence.'
+                      : currentSkuPreview?.requiresInitialSku
+                        ? 'Enter the first SKU for this category; it must end in digits.'
+                        : 'Select a category to load its SKU sequence.'
+              )}
+              slotProps={{ htmlInput: {
+                maxLength: 64,
+                pattern: '[A-Z0-9._/-]*',
+                title: 'Use letters, numbers, dot, underscore, slash, or hyphen. The initial SKU must end in digits.',
+                readOnly: Boolean(item) || !categoryId || isLoadingSkuPreview || Boolean(currentSkuPreview?.nextSku) || Boolean(skuPreviewError),
+              } }}
             />
           </FormField>
           <FormField label="Image URL">
@@ -852,7 +1083,7 @@ function ItemDialog({
                 displayEmpty
                 required
                 value={categoryId}
-                onChange={(event) => setCategoryId(event.target.value)}
+                onChange={(event) => changeCategory(event.target.value)}
                 options={[
                   { value: '', label: 'Select a category', disabled: true },
                   ...categories.map((category) => ({ value: category.id, label: category.name })),
@@ -866,7 +1097,7 @@ function ItemDialog({
                   .map((category) => ({ value: category.id, label: category.name }))
                   .find((category) => category.value === categoryId) ?? null}
                 onChange={(_event, selectedCategory) => {
-                  setCategoryId(selectedCategory?.value ?? '')
+                  changeCategory(selectedCategory?.value ?? '')
                 }}
                 options={categories.map((category) => ({ value: category.id, label: category.name }))}
                 textFieldProps={{
@@ -875,6 +1106,15 @@ function ItemDialog({
                 }}
               />
             )}
+          </FormField>
+          <FormField label="Branches">
+            <BranchMultiSelect
+              branches={branches}
+              selectedBranchIds={selectedBranchIds}
+              onChange={setSelectedBranchIds}
+              disabled={isLoadingBranches || Boolean(branchLoadError) || branches.length === 0}
+              error={branchLoadError || (error === 'Select at least one branch.' ? error : '')}
+            />
           </FormField>
           <FormField label="Unit">
             <AppTextField placeholder="Unit" required value={unit} onChange={(event) => setUnit(event.target.value)} slotProps={{ htmlInput: { maxLength: 24 } }} />
@@ -886,10 +1126,11 @@ function ItemDialog({
         {categories.length === 0 && (
           <p className="stock-form-error">Create a category before adding stock items.</p>
         )}
+        {isLoadingBranches && <p className="stock-form-hint">Loading available branches…</p>}
         {error && <AutoDismissMessage message={error} onDismiss={() => setError('')}><p className="stock-form-error" role="alert">{error}</p></AutoDismissMessage>}
         <div className="stock-modal-actions">
           <button className="sfh-button sfh-button-secondary" type="button" onClick={onClose}>Cancel</button>
-          <button className="sfh-button" type="submit" disabled={isSaving || categories.length === 0}>
+          <button className="sfh-button" type="submit" disabled={isSaving || isLoadingBranches || Boolean(branchLoadError) || branches.length === 0 || categories.length === 0 || isLoadingSkuPreview || Boolean(skuPreviewError)}>
             {isSaving ? 'Saving…' : item ? 'Save changes' : 'Create item'}
           </button>
         </div>

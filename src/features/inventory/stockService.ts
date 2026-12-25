@@ -19,7 +19,9 @@ type BackendPage<T> = { rows?: T[]; pagination?: { page: number; limit: number; 
 type BackendUnit = { id: string | number; code: string; label: string }
 type BackendStockItem = {
   id: string | number
-  branch_id: string | number
+  branch_id?: string | number | null
+  branch_ids?: Array<string | number>
+  branches?: Array<{ id: string | number; name?: string }>
   category_id: string | number | null
   name: string
   sku: string | null
@@ -43,6 +45,11 @@ type BackendCategory = {
   created_at: string
   updated_at: string
 }
+type BackendStockSkuPreview = {
+  category_id: string | number
+  next_sku: string | null
+  requires_initial_sku: boolean
+}
 
 function mapStockItem(
   item: BackendStockItem,
@@ -51,6 +58,9 @@ function mapStockItem(
 ): StockItem {
   return {
     id: String(item.id),
+    branchIds: item.branch_ids?.map(String)
+      ?? item.branches?.map((branch) => String(branch.id))
+      ?? (item.branch_id == null ? [] : [String(item.branch_id)]),
     name: item.name,
     sku: item.sku,
     imageUrl: item.image_url ?? null,
@@ -101,15 +111,21 @@ function pageInfo(payload: unknown, fallbackPage: number, fallbackLimit: number,
   }
 }
 
-function stockPayload(input: Partial<StockItemInput>, branchId?: string | null) {
+function stockPayload(input: Partial<StockItemInput>) {
   const body: Record<string, unknown> = {}
-  if (branchId) body.branch_id = branchId
+  if (input.branchIds !== undefined) body.branch_ids = input.branchIds
   if (input.name !== undefined) body.name = input.name
   if (input.sku !== undefined) body.sku = input.sku
   if (input.imageUrl !== undefined) body.image_url = input.imageUrl
   if (input.categoryId !== undefined) body.category_id = input.categoryId || null
   if (input.reorderLevel !== undefined) body.reorder_level = input.reorderLevel
   return body
+}
+
+function requireActiveBranchId() {
+  const branchId = getActiveBranchId()
+  if (!branchId) throw new Error('Select an active branch to view stock inventory.')
+  return branchId
 }
 
 async function getBaseUnitId(unitCode: string) {
@@ -136,16 +152,26 @@ async function getBaseUnitId(unitCode: string) {
 }
 
 export async function getStockSummary() {
+  const branchId = requireActiveBranchId()
+  const summaryQuery = new URLSearchParams({ branch_id: branchId })
+  const firstPageQuery = new URLSearchParams({ page: '1', limit: '100', is_active: 'true', branch_id: branchId })
   const [dashboard, firstPage] = await Promise.all([
-    authenticatedApiRequest<BackendEnvelope<{ stock: { items: number; balance: number } }>>(apiEndpoints.stock.summary),
+    authenticatedApiRequest<BackendEnvelope<{ stock: { items: number; balance: number } }>>(
+      `${apiEndpoints.stock.summary}?${summaryQuery}`,
+    ),
     authenticatedApiRequest<BackendEnvelope<BackendPage<BackendStockItem>>>(
-      `${apiEndpoints.stock.items}/getAllItems?page=1&limit=100&is_active=true`,
+      `${apiEndpoints.stock.items}/getAllItems?${firstPageQuery}`,
     ),
   ])
   const rawItems = unwrapRows<BackendStockItem>(firstPage.data)
   const totalPages = pageInfo(firstPage.data, 1, 100, rawItems.length).totalPages
   for (let page = 2; page <= totalPages; page += 1) {
-    const query = new URLSearchParams({ page: String(page), limit: '100', is_active: 'true' })
+    const query = new URLSearchParams({
+      page: String(page),
+      limit: '100',
+      is_active: 'true',
+      branch_id: branchId,
+    })
     const result = await authenticatedApiRequest<BackendEnvelope<BackendPage<BackendStockItem>>>(
       `${apiEndpoints.stock.items}/getAllItems?${query}`,
     )
@@ -246,6 +272,7 @@ export async function getStockItems({
     page: String(status === 'low' || status === 'out' ? 1 : page),
     limit: String(status === 'low' || status === 'out' ? 100 : limit),
     is_active: serverStatus,
+    branch_id: requireActiveBranchId(),
     ...(q ? { search: q } : {}),
   })
   const response = await authenticatedApiRequest<BackendEnvelope<BackendPage<BackendStockItem>>>(
@@ -300,26 +327,50 @@ export function getStockTransferDestinationItems(
   return unsupportedApiRequest('Inter-branch stock transfer lookup is not implemented by the backend.')
 }
 
+export async function getNextStockSku(categoryId: string) {
+  const response = await authenticatedApiRequest<BackendEnvelope<BackendStockSkuPreview>>(
+    `${apiEndpoints.stock.items}/sku/preview/${encodeURIComponent(categoryId)}`,
+  )
+  return {
+    nextSku: response.data.next_sku,
+    requiresInitialSku: response.data.requires_initial_sku,
+  }
+}
+
 export async function createStockItem(input: StockItemInput) {
-  const branchId = getActiveBranchId()
-  if (!branchId) throw new Error('Select an active branch before creating a stock item.')
+  if (input.branchIds.length === 0) throw new Error('Select at least one active branch.')
+  const currentBranchId = getActiveBranchId()
+  const primaryBranchId = currentBranchId && input.branchIds.includes(currentBranchId)
+    ? currentBranchId
+    : input.branchIds[0]
   const baseUnitId = await getBaseUnitId(input.unit)
   const response = await authenticatedApiRequest<BackendEnvelope<BackendStockItem>>(
     `${apiEndpoints.stock.items}/createItem`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...stockPayload(input, branchId), base_unit_id: baseUnitId }),
+      body: JSON.stringify({
+        ...stockPayload(input),
+        branch_id: primaryBranchId,
+        base_unit_id: baseUnitId,
+      }),
     },
   )
   return { ...response, data: mapStockItem(response.data) }
 }
 
 export async function updateStockItem(id: string, input: Partial<StockItemInput>) {
+  const branchId = requireActiveBranchId()
+  const stateBranchId = input.branchIds && !input.branchIds.includes(branchId)
+    ? input.branchIds[0]
+    : branchId
+  if (!stateBranchId) throw new Error('Select at least one branch for this stock item.')
   const body = stockPayload(input)
+  delete body.sku
+  body.branch_id = stateBranchId
   if (input.unit !== undefined) body.base_unit_id = await getBaseUnitId(input.unit)
   const response = await authenticatedApiRequest<BackendEnvelope<BackendStockItem>>(
-    `${apiEndpoints.stock.items}/updateItem/${encodeURIComponent(id)}`,
+    `${apiEndpoints.stock.items}/updateItem/${encodeURIComponent(id)}?branch_id=${encodeURIComponent(branchId)}`,
     {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -330,8 +381,9 @@ export async function updateStockItem(id: string, input: Partial<StockItemInput>
 }
 
 export async function archiveStockItem(id: string) {
+  const branchId = requireActiveBranchId()
   const response = await authenticatedApiRequest<BackendEnvelope<Record<string, never>>>(
-    `${apiEndpoints.stock.items}/deleteItem/${encodeURIComponent(id)}`,
+    `${apiEndpoints.stock.items}/deleteItem/${encodeURIComponent(id)}?branch_id=${encodeURIComponent(branchId)}`,
     { method: 'DELETE' },
   )
   return response
@@ -343,12 +395,14 @@ export function restoreStockItem(_id: string) {
 }
 
 export function recordStockMovement(id: string, input: StockMovementInput) {
+  const branchId = requireActiveBranchId()
   return authenticatedApiRequest<BackendEnvelope<unknown>>(
     `${apiEndpoints.stock.items}/items/${encodeURIComponent(id)}/movements`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        branch_id: branchId,
         type: input.type,
         quantity: input.quantity,
         ...(input.type === 'in' ? { total_cost: input.totalCost } : {}),

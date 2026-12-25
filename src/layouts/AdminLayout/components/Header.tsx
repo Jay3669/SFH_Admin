@@ -235,33 +235,31 @@ export function Header({
                 <span className="header-context-label">Workspace</span>
                 <strong className="header-context-title">{sectionTitle}</strong>
             </div>
-            {(branches.length > 0 || branchError) && (
-                <div className="header-branch-group">
-                    {branches.length > 0 && (
-                        <div className="header-branch-switcher">
-                            <Building2 size={16} aria-hidden="true" />
-                            <span className="header-branch-label">Branch</span>
-                            <FormControl size="small" className="header-branch-select">
-                                <Select
-                                    value={activeBranchId}
-                                    aria-label="Active branch"
-                                    onChange={(event) => changeBranch(event.target.value)}
-                                >
-                                    {branches.map((branch) => (
-                                        <MenuItem key={branch.id} value={branch.id}>{branch.name}</MenuItem>
-                                    ))}
-                                </Select>
-                            </FormControl>
-                        </div>
-                    )}
-                    {branchError && (
-                        <span className="header-branch-error" role="alert" title={branchError}>
-                            <CircleAlert size={15} aria-hidden="true" />
-                            <span>Branch unavailable</span>
-                        </span>
-                    )}
-                </div>
-            )}
+            <div className="header-branch-group">
+                {branches.length > 0 && (
+                    <div className="header-branch-switcher">
+                        <Building2 size={16} aria-hidden="true" />
+                        <span className="header-branch-label">Branch</span>
+                        <FormControl size="small" className="header-branch-select">
+                            <Select
+                                value={activeBranchId}
+                                aria-label="Active branch"
+                                onChange={(event) => changeBranch(event.target.value)}
+                            >
+                                {branches.map((branch) => (
+                                    <MenuItem key={branch.id} value={branch.id}>{branch.name}</MenuItem>
+                                ))}
+                            </Select>
+                        </FormControl>
+                    </div>
+                )}
+                {branchError && (
+                    <span className="header-branch-error" role="alert" title={branchError}>
+                        <CircleAlert size={15} aria-hidden="true" />
+                        <span>Branch unavailable</span>
+                    </span>
+                )}
+            </div>
             <div className="header-actions">
                 <IconButton
                     className="header-icon-button"

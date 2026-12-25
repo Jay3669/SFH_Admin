@@ -19,4 +19,25 @@ export const DEFAULT_APPLICATION_SETTINGS: ApplicationSettings = {
   staff: {
     employeeIdPrefix: 'SFH000',
   },
+  customerOrdering: {
+    enabled: false,
+    pickupEnabled: false,
+    deliveryEnabled: false,
+    taxRate: 0,
+    discountPercent: 0,
+    minimumOrder: 0,
+    deliveryCharge: 0,
+    deliveryRadiusKm: 0,
+    paymentMethods: {
+      payAtRestaurant: false,
+      cashOnDelivery: false,
+      upi: false,
+    },
+    upi: {
+      id: '',
+      qrImageUrl: '',
+      instructions: '',
+    },
+    branches: [],
+  },
 }

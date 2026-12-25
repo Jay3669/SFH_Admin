@@ -9,6 +9,7 @@ import type {
   ApplicationSettings,
   ApplicationSettingsResponse,
   AdditionalChargeSetting,
+  CustomerOrderingBranch,
   DateFormat,
   TimeFormat,
 } from './settings.types'
@@ -99,6 +100,17 @@ function isAdditionalCharge(value: unknown): value is AdditionalChargeSetting {
     Number.isFinite(value.amount)
 }
 
+function customerOrderingBranch(value: unknown): value is Record<string, unknown> {
+  return isRecord(value) &&
+    (typeof value.branchId === 'string' || typeof value.branchId === 'number') &&
+    typeof value.priority === 'number' &&
+    (value.latitude === null || typeof value.latitude === 'number') &&
+    (value.longitude === null || typeof value.longitude === 'number') &&
+    typeof value.pickupEnabled === 'boolean' &&
+    typeof value.deliveryEnabled === 'boolean' &&
+    typeof value.maxOpenOrders === 'number'
+}
+
 function normalizeApplicationSettings(values: Record<string, unknown>): ApplicationSettings {
   const billing = isRecord(values.billing) ? values.billing : {}
   const tax = isRecord(billing.tax) ? billing.tax : {}
@@ -106,6 +118,20 @@ function normalizeApplicationSettings(values: Record<string, unknown>): Applicat
   const payments = isRecord(values.payments) ? values.payments : {}
   const enabledMethods = isRecord(payments.enabledMethods) ? payments.enabledMethods : {}
   const staff = isRecord(values.staff) ? values.staff : {}
+  const customerOrdering = isRecord(values.customerOrdering) ? values.customerOrdering : {}
+  const customerPayments = isRecord(customerOrdering.paymentMethods) ? customerOrdering.paymentMethods : {}
+  const customerUpi = isRecord(customerOrdering.upi) ? customerOrdering.upi : {}
+  const customerBranches = Array.isArray(customerOrdering.branches)
+    ? customerOrdering.branches.filter(customerOrderingBranch).map((branch): CustomerOrderingBranch => ({
+      branchId: String(branch.branchId),
+      priority: branch.priority as number,
+      latitude: branch.latitude as number | null,
+      longitude: branch.longitude as number | null,
+      pickupEnabled: branch.pickupEnabled as boolean,
+      deliveryEnabled: branch.deliveryEnabled as boolean,
+      maxOpenOrders: branch.maxOpenOrders as number,
+    }))
+    : DEFAULT_APPLICATION_SETTINGS.customerOrdering.branches
   const additionalCharges = Array.isArray(billing.additionalCharges)
     ? billing.additionalCharges.filter(isAdditionalCharge)
     : DEFAULT_APPLICATION_SETTINGS.billing.additionalCharges
@@ -157,6 +183,49 @@ function normalizeApplicationSettings(values: Record<string, unknown>): Applicat
       employeeIdPrefix: typeof staff.employeeIdPrefix === 'string'
         ? staff.employeeIdPrefix
         : DEFAULT_APPLICATION_SETTINGS.staff.employeeIdPrefix,
+    },
+    customerOrdering: {
+      enabled: typeof customerOrdering.enabled === 'boolean'
+        ? customerOrdering.enabled
+        : DEFAULT_APPLICATION_SETTINGS.customerOrdering.enabled,
+      pickupEnabled: typeof customerOrdering.pickupEnabled === 'boolean'
+        ? customerOrdering.pickupEnabled
+        : DEFAULT_APPLICATION_SETTINGS.customerOrdering.pickupEnabled,
+      deliveryEnabled: typeof customerOrdering.deliveryEnabled === 'boolean'
+        ? customerOrdering.deliveryEnabled
+        : DEFAULT_APPLICATION_SETTINGS.customerOrdering.deliveryEnabled,
+      taxRate: typeof customerOrdering.taxRate === 'number' && Number.isFinite(customerOrdering.taxRate)
+        ? customerOrdering.taxRate
+        : DEFAULT_APPLICATION_SETTINGS.customerOrdering.taxRate,
+      discountPercent: typeof customerOrdering.discountPercent === 'number' && Number.isFinite(customerOrdering.discountPercent)
+        ? customerOrdering.discountPercent
+        : DEFAULT_APPLICATION_SETTINGS.customerOrdering.discountPercent,
+      minimumOrder: typeof customerOrdering.minimumOrder === 'number' && Number.isFinite(customerOrdering.minimumOrder)
+        ? customerOrdering.minimumOrder
+        : DEFAULT_APPLICATION_SETTINGS.customerOrdering.minimumOrder,
+      deliveryCharge: typeof customerOrdering.deliveryCharge === 'number' && Number.isFinite(customerOrdering.deliveryCharge)
+        ? customerOrdering.deliveryCharge
+        : DEFAULT_APPLICATION_SETTINGS.customerOrdering.deliveryCharge,
+      deliveryRadiusKm: typeof customerOrdering.deliveryRadiusKm === 'number' && Number.isFinite(customerOrdering.deliveryRadiusKm)
+        ? customerOrdering.deliveryRadiusKm
+        : DEFAULT_APPLICATION_SETTINGS.customerOrdering.deliveryRadiusKm,
+      paymentMethods: {
+        payAtRestaurant: typeof customerPayments.payAtRestaurant === 'boolean'
+          ? customerPayments.payAtRestaurant
+          : DEFAULT_APPLICATION_SETTINGS.customerOrdering.paymentMethods.payAtRestaurant,
+        cashOnDelivery: typeof customerPayments.cashOnDelivery === 'boolean'
+          ? customerPayments.cashOnDelivery
+          : DEFAULT_APPLICATION_SETTINGS.customerOrdering.paymentMethods.cashOnDelivery,
+        upi: typeof customerPayments.upi === 'boolean'
+          ? customerPayments.upi
+          : DEFAULT_APPLICATION_SETTINGS.customerOrdering.paymentMethods.upi,
+      },
+      upi: {
+        id: typeof customerUpi.id === 'string' ? customerUpi.id : '',
+        qrImageUrl: typeof customerUpi.qrImageUrl === 'string' ? customerUpi.qrImageUrl : '',
+        instructions: typeof customerUpi.instructions === 'string' ? customerUpi.instructions : '',
+      },
+      branches: customerBranches,
     },
   }
 }

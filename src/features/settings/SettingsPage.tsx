@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { CalendarDays, CircleDollarSign, CreditCard, ReceiptText } from 'lucide-react'
+import { CalendarDays, CircleDollarSign, CreditCard, ReceiptText, ShoppingBag } from 'lucide-react'
 import { AdminLayout } from '../../layouts/AdminLayout'
 import { AppSelect } from '../../components/common/AppSelect'
 import { AutoDismissMessage } from '../../components/common/AutoDismissMessage/AutoDismissMessage'
@@ -22,6 +22,8 @@ import { DEFAULT_APPLICATION_SETTINGS as defaultSettings } from './settingsDefau
 import type {
   AdditionalChargeSetting,
   ApplicationSettings,
+  CustomerOrderingBranch,
+  CustomerOrderingSettings,
   PaymentTender,
 } from './settings.types'
 import './settings.css'
@@ -32,6 +34,7 @@ import {
 import type {
   BranchInvestmentSettings,
 } from '../branchInvestment/branchInvestment.types'
+import { getBranches } from '../branches/branchService'
 
 const normalizeSettings = (settings: ApplicationSettings): ApplicationSettings => ({
   ...settings,
@@ -44,6 +47,15 @@ const normalizeSettings = (settings: ApplicationSettings): ApplicationSettings =
   },
   staff: { ...defaultSettings.staff, ...settings.staff },
   regional: { ...defaultSettings.regional, ...settings.regional },
+  customerOrdering: {
+    ...defaultSettings.customerOrdering,
+    ...settings.customerOrdering,
+    paymentMethods: {
+      ...defaultSettings.customerOrdering.paymentMethods,
+      ...settings.customerOrdering.paymentMethods,
+    },
+    upi: { ...defaultSettings.customerOrdering.upi, ...settings.customerOrdering.upi },
+  },
 })
 
 const requestError = (error: unknown) =>
@@ -58,6 +70,7 @@ const paymentLabels: Record<PaymentTender, string> = {
 const settingsSections = [
   { id: 'billing-settings', label: 'Billing & numbering', icon: ReceiptText },
   { id: 'payment-settings', label: 'Payments', icon: CreditCard },
+  { id: 'customer-ordering-settings', label: 'Customer ordering', icon: ShoppingBag },
   { id: 'regional-settings', label: 'Date & time', icon: CalendarDays },
   { id: 'branch-investment-settings', label: 'Branch investment', icon: CircleDollarSign },
 ]
@@ -95,6 +108,7 @@ export function SettingsPage({
 }) {
   const { regional, setRegional } = useDateTimeFormat()
   const [settings, setSettings] = useState<ApplicationSettings>(defaultSettings)
+  const [activeBranches, setActiveBranches] = useState<Array<{ id: string; name: string }>>([])
   const [nextInvoiceNumber, setNextInvoiceNumber] = useState('1')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -106,11 +120,32 @@ export function SettingsPage({
 
   useEffect(() => {
     let active = true
-    getApplicationSettings()
-      .then((response) => {
+    Promise.all([getApplicationSettings(), getBranches()])
+      .then(([response, branchResponse]) => {
         if (!response.data) throw new Error('The server returned no application settings.')
         if (!active) return
-        setSettings(normalizeSettings(response.data.settings))
+        const branches = branchResponse.data.map(({ id, name }) => ({ id, name }))
+        const loadedSettings = normalizeSettings(response.data.settings)
+        const configuredBranches = new Map(
+          loadedSettings.customerOrdering.branches.map((branch) => [branch.branchId, branch]),
+        )
+        const branchRouting = branches.map(({ id }, index): CustomerOrderingBranch =>
+          configuredBranches.get(id) ?? {
+            branchId: id,
+            priority: index + 1,
+            latitude: null,
+            longitude: null,
+            pickupEnabled: false,
+            deliveryEnabled: false,
+            maxOpenOrders: 0,
+          })
+        const knownBranchIds = new Set(branches.map(({ id }) => id))
+        loadedSettings.customerOrdering.branches = [
+          ...branchRouting,
+          ...loadedSettings.customerOrdering.branches.filter((branch) => !knownBranchIds.has(branch.branchId)),
+        ]
+        setActiveBranches(branches)
+        setSettings(loadedSettings)
         if (response.data.nextInvoiceNumber) {
           setNextInvoiceNumber(response.data.nextInvoiceNumber)
         }
@@ -138,6 +173,24 @@ export function SettingsPage({
         ...current.billing,
         additionalCharges: current.billing.additionalCharges.map((charge) =>
           charge.id === id ? { ...charge, ...update } : charge),
+      },
+    }))
+  }
+
+  function updateCustomerOrdering(update: Partial<CustomerOrderingSettings>) {
+    setSettings((current) => ({
+      ...current,
+      customerOrdering: { ...current.customerOrdering, ...update },
+    }))
+  }
+
+  function updateCustomerOrderingBranch(branchId: string, update: Partial<CustomerOrderingBranch>) {
+    setSettings((current) => ({
+      ...current,
+      customerOrdering: {
+        ...current.customerOrdering,
+        branches: current.customerOrdering.branches.map((branch) =>
+          branch.branchId === branchId ? { ...branch, ...update } : branch),
       },
     }))
   }
@@ -265,6 +318,236 @@ export function SettingsPage({
           {activeSection === 'branch-investment-settings'
             ? <BranchInvestmentSettingsSection />
             : <form className="settings-form" onSubmit={(event) => void saveSettings(event)}>
+            {activeSection === 'customer-ordering-settings' && <section className="settings-card settings-section" id="customer-ordering-settings" role="region" aria-labelledby="customer-ordering-settings-nav">
+              <div className="settings-card-heading">
+                <div><p className="settings-overline">CUSTOMER APP</p><h2>Online ordering</h2></div>
+                <span className="settings-status">Branch details stay internal</span>
+              </div>
+              <p className="settings-preview">
+                Configure customer checkout, server-calculated charges and internal fulfilment routing. Ordering stays disabled until you enable it.
+              </p>
+              <div className="settings-rule">
+                <div className="settings-rule-copy"><strong>Enable customer ordering</strong><span>Customers may place orders after at least one fulfilment route and payment method are configured.</span></div>
+                <SettingSwitch
+                  checked={settings.customerOrdering.enabled}
+                  label="Enable customer ordering"
+                  onChange={() => updateCustomerOrdering({ enabled: !settings.customerOrdering.enabled })}
+                />
+              </div>
+              <div className="settings-option-list">
+                <div className="settings-rule">
+                  <div className="settings-rule-copy"><strong>Pickup</strong><span>Allow customers to collect orders at a restaurant location.</span></div>
+                  <SettingSwitch
+                    checked={settings.customerOrdering.pickupEnabled}
+                    label="Enable pickup ordering"
+                    disabled={!settings.customerOrdering.enabled}
+                    onChange={() => updateCustomerOrdering({ pickupEnabled: !settings.customerOrdering.pickupEnabled })}
+                  />
+                </div>
+                <div className="settings-rule">
+                  <div className="settings-rule-copy"><strong>Delivery</strong><span>Route deliveries to the nearest configured eligible location.</span></div>
+                  <SettingSwitch
+                    checked={settings.customerOrdering.deliveryEnabled}
+                    label="Enable delivery ordering"
+                    disabled={!settings.customerOrdering.enabled}
+                    onChange={() => updateCustomerOrdering({ deliveryEnabled: !settings.customerOrdering.deliveryEnabled })}
+                  />
+                </div>
+              </div>
+              <div className="settings-grid">
+                <label>Tax rate (%)
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={settings.customerOrdering.taxRate}
+                    onChange={(event) => updateCustomerOrdering({ taxRate: Number(event.target.value) })}
+                  />
+                </label>
+                <label>Discount rate (%)
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={settings.customerOrdering.discountPercent}
+                    onChange={(event) => updateCustomerOrdering({ discountPercent: Number(event.target.value) })}
+                  />
+                </label>
+                <label>Minimum order (₹)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={settings.customerOrdering.minimumOrder}
+                    onChange={(event) => updateCustomerOrdering({ minimumOrder: Number(event.target.value) })}
+                  />
+                </label>
+                <label>Delivery charge (₹)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    disabled={!settings.customerOrdering.deliveryEnabled}
+                    value={settings.customerOrdering.deliveryCharge}
+                    onChange={(event) => updateCustomerOrdering({ deliveryCharge: Number(event.target.value) })}
+                  />
+                </label>
+                <label>Delivery radius (km)
+                  <input
+                    type="number"
+                    min="0"
+                    max="500"
+                    step="0.1"
+                    disabled={!settings.customerOrdering.deliveryEnabled}
+                    value={settings.customerOrdering.deliveryRadiusKm}
+                    onChange={(event) => updateCustomerOrdering({ deliveryRadiusKm: Number(event.target.value) })}
+                  />
+                </label>
+              </div>
+              <div className="settings-subheading"><div><h3>Customer payment methods</h3><p>UPI remains pending until authorized staff verifies the submitted proof.</p></div></div>
+              {([
+                ['payAtRestaurant', 'Pay at restaurant', 'Pickup orders paid at collection.'],
+                ['cashOnDelivery', 'Cash on delivery', 'Delivery orders paid in cash on delivery.'],
+                ['upi', 'Manual UPI', 'Customer submits a transaction reference and screenshot for verification.'],
+              ] as const).map(([key, label, description]) => (
+                <div className="settings-rule" key={key}>
+                  <div className="settings-rule-copy"><strong>{label}</strong><span>{description}</span></div>
+                  <SettingSwitch
+                    checked={settings.customerOrdering.paymentMethods[key]}
+                    label={`Enable ${label}`}
+                    disabled={!settings.customerOrdering.enabled}
+                    onChange={() => updateCustomerOrdering({
+                      paymentMethods: {
+                        ...settings.customerOrdering.paymentMethods,
+                        [key]: !settings.customerOrdering.paymentMethods[key],
+                      },
+                    })}
+                  />
+                </div>
+              ))}
+              {settings.customerOrdering.paymentMethods.upi && (
+                <div className="settings-grid">
+                  <label>Restaurant UPI ID
+                    <input
+                      value={settings.customerOrdering.upi.id}
+                      onChange={(event) => updateCustomerOrdering({
+                        upi: { ...settings.customerOrdering.upi, id: event.target.value },
+                      })}
+                      maxLength={120}
+                      autoComplete="off"
+                    />
+                  </label>
+                  <label>QR image URL
+                    <input
+                      type="url"
+                      value={settings.customerOrdering.upi.qrImageUrl}
+                      onChange={(event) => updateCustomerOrdering({
+                        upi: { ...settings.customerOrdering.upi, qrImageUrl: event.target.value },
+                      })}
+                      maxLength={2048}
+                      placeholder="https://…"
+                    />
+                  </label>
+                  <label className="settings-wide-field">Payment instructions
+                    <textarea
+                      value={settings.customerOrdering.upi.instructions}
+                      onChange={(event) => updateCustomerOrdering({
+                        upi: { ...settings.customerOrdering.upi, instructions: event.target.value },
+                      })}
+                      maxLength={1000}
+                      rows={3}
+                    />
+                  </label>
+                </div>
+              )}
+              <div className="settings-subheading"><div><h3>Internal fulfilment locations</h3><p>Coordinates power distance checks; branch details are never returned to customers.</p></div></div>
+              {activeBranches.map((branch, index) => {
+                const routing = settings.customerOrdering.branches.find((entry) => entry.branchId === branch.id)
+                if (!routing) return null
+                return (
+                  <article className="settings-charge" key={branch.id}>
+                    <div className="settings-charge-title">
+                      <strong>{branch.name}</strong>
+                      <label className="settings-inline-field">Routing priority
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={routing.priority}
+                          onChange={(event) => updateCustomerOrderingBranch(branch.id, {
+                            priority: Number(event.target.value || index + 1),
+                          })}
+                        />
+                      </label>
+                    </div>
+                    <div className="settings-rule">
+                      <div className="settings-rule-copy"><strong>Accept pickup orders</strong><span>Allow this location to fulfil customer pickup orders.</span></div>
+                      <SettingSwitch
+                        checked={routing.pickupEnabled}
+                        label={`Enable pickup routing for ${branch.name}`}
+                        disabled={!settings.customerOrdering.enabled || !settings.customerOrdering.pickupEnabled}
+                        onChange={() => updateCustomerOrderingBranch(branch.id, { pickupEnabled: !routing.pickupEnabled })}
+                      />
+                    </div>
+                    <div className="settings-rule">
+                      <div className="settings-rule-copy"><strong>Accept delivery orders</strong><span>Include this location in nearest-location delivery routing.</span></div>
+                      <SettingSwitch
+                        checked={routing.deliveryEnabled}
+                        label={`Enable delivery routing for ${branch.name}`}
+                        disabled={!settings.customerOrdering.enabled || !settings.customerOrdering.deliveryEnabled}
+                        onChange={() => updateCustomerOrderingBranch(branch.id, { deliveryEnabled: !routing.deliveryEnabled })}
+                      />
+                    </div>
+                    <div className="settings-grid">
+                      <label>Latitude
+                        <input
+                          type="number"
+                          min="-90"
+                          max="90"
+                          step="0.0000001"
+                          value={routing.latitude ?? ''}
+                          onChange={(event) => updateCustomerOrderingBranch(branch.id, {
+                            latitude: event.target.value === '' ? null : Number(event.target.value),
+                          })}
+                        />
+                      </label>
+                      <label>Longitude
+                        <input
+                          type="number"
+                          min="-180"
+                          max="180"
+                          step="0.0000001"
+                          value={routing.longitude ?? ''}
+                          onChange={(event) => updateCustomerOrderingBranch(branch.id, {
+                            longitude: event.target.value === '' ? null : Number(event.target.value),
+                          })}
+                        />
+                      </label>
+                      <label>Maximum open orders (0 = unlimited)
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={routing.maxOpenOrders}
+                          onChange={(event) => updateCustomerOrderingBranch(branch.id, {
+                            maxOpenOrders: Number(event.target.value),
+                          })}
+                        />
+                      </label>
+                    </div>
+                  </article>
+                )
+              })}
+              {activeBranches.length === 0 && <p className="settings-muted">No active branches are available for routing configuration.</p>}
+              <div className="settings-save-row">
+                <p>Customers see the unified menu only; the API validates every final total and routing choice.</p>
+                <button className="sfh-button" type="submit" disabled={saving}>
+                  {saving ? 'Saving settings…' : 'Save customer ordering'}
+                </button>
+              </div>
+            </section>}
             {activeSection === 'billing-settings' && <section className="settings-card settings-section" id="billing-settings" role="region" aria-labelledby="billing-settings-nav">
               <div className="settings-card-heading">
                 <div><p className="settings-overline">BILLING &amp; NUMBERING</p><h2>Bill defaults</h2></div>

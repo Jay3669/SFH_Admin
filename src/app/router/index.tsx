@@ -14,6 +14,7 @@ import { StaffManagementPage } from '../../features/staff/StaffManagementPage'
 import { BranchManagementPage } from '../../features/branches/BranchManagementPage'
 import { ExpenseManagementPage } from '../../features/expenses/ExpenseManagementPage'
 import { CashDrawerManagementPage } from '../../features/cashDrawer/CashDrawerManagementPage'
+import { CustomerOrdersPage } from '../../features/customerOrders/CustomerOrdersPage'
 import { LoginPage } from '../../features/auth/LoginPage'
 import { AuthLayout } from '../../layouts/AuthLayout/AuthLayout'
 import { useAuth } from '../../hooks/useAuth'
@@ -78,6 +79,14 @@ export function AppRouter() {
           element={
             <RoleBasedRoute allowedRoles={['admin', 'manager', 'cashier']}>
               {user && <BillingPosPage user={user} onLogout={signOut} />}
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path={routes.customerOrders}
+          element={
+            <RoleBasedRoute allowedRoles={['admin', 'manager']}>
+              {user && <CustomerOrdersPage user={user} onLogout={signOut} />}
             </RoleBasedRoute>
           }
         />

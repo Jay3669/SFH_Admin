@@ -20,6 +20,38 @@ export type AdditionalChargeSetting = {
   amount: number
 }
 
+export type CustomerOrderingBranch = {
+  branchId: string
+  priority: number
+  latitude: number | null
+  longitude: number | null
+  pickupEnabled: boolean
+  deliveryEnabled: boolean
+  maxOpenOrders: number
+}
+
+export type CustomerOrderingSettings = {
+  enabled: boolean
+  pickupEnabled: boolean
+  deliveryEnabled: boolean
+  taxRate: number
+  discountPercent: number
+  minimumOrder: number
+  deliveryCharge: number
+  deliveryRadiusKm: number
+  paymentMethods: {
+    payAtRestaurant: boolean
+    cashOnDelivery: boolean
+    upi: boolean
+  }
+  upi: {
+    id: string
+    qrImageUrl: string
+    instructions: string
+  }
+  branches: CustomerOrderingBranch[]
+}
+
 export type ApplicationSettings = {
   billing: {
     invoicePrefix: string
@@ -39,6 +71,7 @@ export type ApplicationSettings = {
   staff: {
     employeeIdPrefix: string
   }
+  customerOrdering: CustomerOrderingSettings
 }
 
 export type ApplicationSettingsResponse = {

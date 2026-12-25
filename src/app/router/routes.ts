@@ -8,6 +8,7 @@ export const routes = {
   recipeManagement: '/admin/recipes',
   dailyProduction: '/admin/daily-production',
   billingPos: '/admin/pos',
+  customerOrders: '/admin/customer-orders',
   billHistory: '/admin/production/bills',
   salesReports: '/admin/sales-reports',
   reports: '/admin/reports',

@@ -5,12 +5,41 @@
     animation: rise-in 400ms both;
 }
 
-.stock-category-image {
+.stock-category-image-frame {
+    position: relative;
+    display: inline-grid;
     width: 42px;
     height: 42px;
+    place-items: center;
+    overflow: hidden;
     border-radius: 8px;
-    object-fit: cover;
+    background: #f7f6f2;
     vertical-align: middle;
+}
+
+.stock-category-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.stock-category-image-spinner {
+    position: absolute;
+    z-index: 1;
+    width: 17px;
+    height: 17px;
+    border: 2px solid rgb(33 26 18 / 20%);
+    border-top-color: var(--color-ink);
+    border-radius: 50%;
+    animation: stock-category-image-spin 650ms linear infinite;
+}
+
+@keyframes stock-category-image-spin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .stock-category-image-preview {

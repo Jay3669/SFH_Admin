@@ -9,6 +9,7 @@ export const apiEndpoints = {
   staff: '/staff',
   staffDrafts: '/staff/drafts',
   branches: '/api/branches',
+  customerOrders: '/api/customer-admin/orders',
   expenses: '/api/expenses',
   customers: null,
   permissions: '/staff/roles',

@@ -232,6 +232,10 @@
   font-weight: 650;
 }
 
+.settings-wide-field {
+  grid-column: 1 / -1;
+}
+
 .settings-page input:not([type="checkbox"]),
 .settings-page select {
   width: 100%;
@@ -239,6 +243,19 @@
   border: 1px solid #ded9ce;
   border-radius: 8px;
   padding: 0 11px;
+  color: var(--color-ink);
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+}
+
+.settings-page textarea {
+  width: 100%;
+  min-height: 88px;
+  resize: vertical;
+  border: 1px solid #ded9ce;
+  border-radius: 8px;
+  padding: 10px 11px;
   color: var(--color-ink);
   background: #fff;
   font: inherit;

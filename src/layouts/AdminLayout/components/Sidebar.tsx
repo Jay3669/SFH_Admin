@@ -8,6 +8,7 @@ import {
     Boxes,
     Building2,
     ChefHat,
+    ClipboardList,
     CookingPot,
     LayoutDashboard,
     ReceiptText,
@@ -98,6 +99,15 @@ export function Sidebar({
                         title="Billing & POS"
                     >
                         <ShoppingCart size={18} className="side-icon" aria-hidden="true" /> Billing & POS
+                    </NavLink>
+                )}
+                {(userRole === 'admin' || (userRole === 'manager' && can('production:pos:read'))) && (
+                    <NavLink
+                        className={({ isActive }) => `side-link${isActive ? ' side-link-active' : ''}`}
+                        to={routes.customerOrders}
+                        title="Customer orders"
+                    >
+                        <ClipboardList size={18} className="side-icon" aria-hidden="true" /> Customer orders
                     </NavLink>
                 )}
                 {(userRole === 'admin' || (userRole === 'manager' && can('production:pos:read'))) && (

@@ -104,14 +104,13 @@ export function createMenuCategory(input: {
   displayOrder?: number
   isActive?: boolean
 }): Promise<ProductionApiResponse<MenuCategory>> {
-  const branchId = getActiveBranchId()
   return authenticatedApiRequest<ProductionApiResponse<BackendCategory>>(
     `${apiEndpoints.stock.categories}/createCategory`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        branch_id: branchId,
+        branch_id: null,
         category_type: 'menu',
         name: input.name,
         description: input.description,
@@ -267,6 +266,8 @@ type BackendRecipe = {
       preparation_notes: string | null
       stock_item: {
         id: string | number
+        branch_id?: string | number | null
+        branch_ids?: Array<string | number>
         name: string
         sku: string | null
         image_url: string | null
@@ -307,6 +308,8 @@ function mapRecipe(recipe: BackendRecipe): Recipe {
       wastagePercentage: ingredient.wastage_percent,
       stockItem: {
         id: String(ingredient.stock_item.id),
+        branchIds: ingredient.stock_item.branch_ids?.map(String)
+          ?? (ingredient.stock_item.branch_id == null ? [] : [String(ingredient.stock_item.branch_id)]),
         name: ingredient.stock_item.name,
         sku: ingredient.stock_item.sku,
         imageUrl: ingredient.stock_item.image_url,

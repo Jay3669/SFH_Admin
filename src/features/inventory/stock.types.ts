@@ -1,5 +1,6 @@
 export type StockItem = {
   id: string
+  branchIds: string[]
   name: string
   sku: string | null
   imageUrl: string | null
@@ -60,6 +61,7 @@ export type StockMovement = {
 }
 
 export type StockItemInput = {
+  branchIds: string[]
   name: string
   sku: string | null
   imageUrl?: string | null
