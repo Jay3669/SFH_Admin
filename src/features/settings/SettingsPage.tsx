@@ -295,6 +295,21 @@ export function SettingsPage({
         return
       }
 
+      const customerOrdering = settings.customerOrdering
+      if (customerOrdering.enabled && customerOrdering.pickupEnabled &&
+        !customerOrdering.branches.some((branch) => branch.pickupEnabled)) {
+        throw new Error('Enable pickup routing for at least one active branch.')
+      }
+      if (customerOrdering.enabled && customerOrdering.deliveryEnabled) {
+        if (customerOrdering.deliveryRadiusKm <= 0) {
+          throw new Error('Set a delivery radius before enabling delivery.')
+        }
+        if (!customerOrdering.branches.some((branch) =>
+          branch.deliveryEnabled && branch.latitude !== null && branch.longitude !== null)) {
+          throw new Error('Enable delivery routing and enter coordinates for at least one active branch.')
+        }
+      }
+
       const response = await updateApplicationSettings(settings)
       if (!response.data) throw new Error('The server returned no saved settings.')
       const savedSettings = normalizeSettings(response.data.settings)
@@ -552,7 +567,7 @@ export function SettingsPage({
                           type="number"
                           min="-90"
                           max="90"
-                          step="0.0000001"
+                          step="any"
                           value={routing.latitude ?? ''}
                           onChange={(event) => updateCustomerOrderingBranch(branch.id, {
                             latitude: event.target.value === '' ? null : Number(event.target.value),
@@ -564,7 +579,7 @@ export function SettingsPage({
                           type="number"
                           min="-180"
                           max="180"
-                          step="0.0000001"
+                          step="any"
                           value={routing.longitude ?? ''}
                           onChange={(event) => updateCustomerOrderingBranch(branch.id, {
                             longitude: event.target.value === '' ? null : Number(event.target.value),
