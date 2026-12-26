@@ -295,21 +295,6 @@ export function SettingsPage({
         return
       }
 
-      const customerOrdering = settings.customerOrdering
-      if (customerOrdering.enabled && customerOrdering.pickupEnabled &&
-        !customerOrdering.branches.some((branch) => branch.pickupEnabled)) {
-        throw new Error('Enable pickup routing for at least one active branch.')
-      }
-      if (customerOrdering.enabled && customerOrdering.deliveryEnabled) {
-        if (customerOrdering.deliveryRadiusKm <= 0) {
-          throw new Error('Set a delivery radius before enabling delivery.')
-        }
-        if (!customerOrdering.branches.some((branch) =>
-          branch.deliveryEnabled && branch.latitude !== null && branch.longitude !== null)) {
-          throw new Error('Enable delivery routing and enter coordinates for at least one active branch.')
-        }
-      }
-
       const response = await updateApplicationSettings(settings)
       if (!response.data) throw new Error('The server returned no saved settings.')
       const savedSettings = normalizeSettings(response.data.settings)
