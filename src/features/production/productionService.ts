@@ -167,70 +167,36 @@ type BackendMenuItem = {
   is_active: boolean
   category?: string | null
   metadata?: {
+    [key: string]: unknown
     recordType?: string
-    variantName?: string
     category?: string
     fulfillmentType?: 'prepared' | 'stock'
     stockItemId?: string | null
     displayOrder?: number
     isVegetarian?: boolean
     imageUrl?: string | null
-    group?: {
-      id: string | number
-      name: string
-      categoryId: string | number
-      category?: string
-      displayOrder?: number
-      isVegetarian?: boolean
-      description: string | null
-      imageUrl: string | null
-    }
   } | null
 }
 
 function mapMenuItem(item: BackendMenuItem): MenuItem | null {
   const metadata = item.metadata ?? {}
-  if (metadata.recordType === 'group') return null
-
-  const parentId = item.parent_id == null ? null : String(item.parent_id)
-  const groupId = metadata.group?.id == null ? parentId ?? String(item.id) : String(metadata.group.id)
-  const groupName = metadata.group?.name ?? (
-    parentId ? item.name.split(' - ')[0] : item.name
-  )
-  const variantName = metadata.recordType === 'item'
-    ? ''
-    : metadata.variantName ?? (
-      parentId ? item.name.slice(groupName.length).replace(/^\s*-\s*/, '') || 'Standard' : 'Standard'
-    )
+  if (item.parent_id != null || metadata.recordType === 'group' || metadata.recordType === 'variant') return null
 
   return {
     id: String(item.id),
     itemCode: item.sku ?? undefined,
-    name: groupName,
-    groupId,
-    variantName,
+    name: item.name,
     fulfillmentType: metadata.fulfillmentType ?? 'prepared',
     stockItemId: metadata.stockItemId ?? null,
-    ...(metadata.group || parentId ? {
-      group: {
-        id: groupId,
-        name: groupName,
-        category: metadata.group?.category ?? metadata.category ?? item.category ?? undefined,
-        categoryId: String(metadata.group?.categoryId ?? item.category_id ?? ''),
-        displayOrder: metadata.group?.displayOrder ?? metadata.displayOrder ?? 0,
-        isVegetarian: metadata.group?.isVegetarian ?? metadata.isVegetarian,
-        description: metadata.group?.description ?? item.description,
-        imageUrl: metadata.group?.imageUrl ?? null,
-      },
-    } : {}),
     categoryId: item.category_id == null ? '' : String(item.category_id),
-    category: metadata.group?.category ?? item.category ?? undefined,
-    displayOrder: metadata.group?.displayOrder ?? metadata.displayOrder ?? 0,
-    isVegetarian: metadata.group?.isVegetarian ?? metadata.isVegetarian,
+    category: metadata.category ?? item.category ?? undefined,
+    displayOrder: metadata.displayOrder ?? 0,
+    isVegetarian: metadata.isVegetarian,
     price: item.price,
-    description: metadata.group?.description ?? item.description,
-    imageUrl: metadata.imageUrl ?? metadata.group?.imageUrl ?? null,
+    description: item.description,
+    imageUrl: metadata.imageUrl ?? null,
     isActive: item.is_active,
+    metadata,
   }
 }
 
@@ -286,8 +252,15 @@ type BackendRecipe = {
 }
 
 function mapRecipe(recipe: BackendRecipe): Recipe {
-  const menuItem = mapMenuItem(recipe.menu_item)
-  if (!menuItem) throw new Error(`Recipe ${recipe.id} does not reference a menu-item variant.`)
+  const menuItem = mapMenuItem(recipe.menu_item) ?? mapMenuItem({
+    ...recipe.menu_item,
+    parent_id: null,
+    metadata: {
+      ...(recipe.menu_item.metadata ?? {}),
+      recordType: 'item',
+    },
+  })
+  if (!menuItem) throw new Error(`Recipe ${recipe.id} does not reference an active menu item.`)
   const versions = recipe.versions.map((version) => ({
     id: String(version.id),
     version: version.version,
@@ -397,20 +370,12 @@ export async function createMenuItem(input: {
   isVegetarian: boolean
   description: string | null
   imageUrl: string | null
-  price?: number
-  fulfillmentType?: 'prepared' | 'stock'
+  price: number
+  fulfillmentType: 'prepared' | 'stock'
   stockItemId?: string | null
-  variants: Array<{
-    name: string
-    price: number
-    imageUrl: string | null
-    fulfillmentType: 'prepared' | 'stock'
-    stockItemId: string | null
-  }>
-}): Promise<ProductionApiResponse<MenuItem[]>> {
+}): Promise<ProductionApiResponse<MenuItem>> {
   const response = await authenticatedApiRequest<ProductionApiResponse<{
-    group: BackendMenuItem | null
-    variants: BackendMenuItem[]
+    item: BackendMenuItem
   }>>(
     `${apiEndpoints.production.menuItems}/createMenuItem`,
     {
@@ -424,50 +389,73 @@ export async function createMenuItem(input: {
         image_url: input.imageUrl,
         display_order: input.displayOrder,
         is_vegetarian: input.isVegetarian,
-        ...(input.variants.length === 0 ? {
-          price: input.price,
-          fulfillment_type: input.fulfillmentType,
-          stock_item_id: input.stockItemId ?? null,
-        } : {}),
-        variants: input.variants.map((variant) => ({
-          name: variant.name,
-          price: variant.price,
-          image_url: variant.imageUrl,
-          fulfillment_type: variant.fulfillmentType,
-          stock_item_id: variant.stockItemId,
-        })),
+        price: input.price,
+        fulfillment_type: input.fulfillmentType,
+        stock_item_id: input.stockItemId ?? null,
       }),
     },
   )
-  if (!Array.isArray(response.data?.variants)) {
-    throw new Error('The server did not return the created menu variants.')
-  }
-  return { ...response, data: mapMenuItems(response.data.variants) }
+  if (!response.data?.item) throw new Error('The server did not return the created menu item.')
+  const item = mapMenuItem(response.data.item)
+  if (!item) throw new Error('The server returned an invalid menu item.')
+  return { ...response, data: item }
 }
 
-export function updateMenuItem(id: string, _input: {
+export async function updateMenuItem(id: string, input: {
   name?: string
   categoryId?: string
+  categoryName?: string
   displayOrder?: number
   isVegetarian?: boolean
   description?: string | null
   imageUrl?: string | null
-  variantImageUrl?: string | null
-  variantName?: string
+  metadata?: Record<string, unknown>
   price?: number
   fulfillmentType?: 'prepared' | 'stock'
   stockItemId?: string | null
-  variants?: Array<{
-    name: string
-    price: number
-    imageUrl: string | null
-    fulfillmentType: 'prepared' | 'stock'
-    stockItemId: string | null
-  }>
   isActive?: boolean
 }): Promise<ProductionApiResponse<MenuItem>> {
-  void _input
-  return unsupportedApiRequest(`The backend menu-item model does not support variant editing (${id}).`)
+  const hasMenuFields = [
+    input.name,
+    input.categoryId,
+    input.displayOrder,
+    input.isVegetarian,
+    input.description,
+    input.imageUrl,
+    input.price,
+    input.fulfillmentType,
+    input.stockItemId,
+  ].some((value) => value !== undefined)
+  const response = await authenticatedApiRequest<ProductionApiResponse<BackendMenuItem>>(
+    `${apiEndpoints.production.menuItems}/updateMenuItem/${encodeURIComponent(id)}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(input.name === undefined ? {} : { name: input.name }),
+        ...(input.categoryId === undefined ? {} : { category_id: input.categoryId }),
+        ...(input.price === undefined ? {} : { price: input.price }),
+        ...(input.isActive === undefined ? {} : { is_active: input.isActive }),
+        ...(hasMenuFields ? {
+          metadata: {
+            ...(input.metadata ?? {}),
+            recordType: 'item',
+            ...(input.categoryName === undefined ? {} : { category: input.categoryName }),
+            ...(input.displayOrder === undefined ? {} : { displayOrder: input.displayOrder }),
+            ...(input.isVegetarian === undefined ? {} : { isVegetarian: input.isVegetarian }),
+            ...(input.imageUrl === undefined ? {} : { imageUrl: input.imageUrl }),
+            ...(input.fulfillmentType === undefined ? {} : { fulfillmentType: input.fulfillmentType }),
+            ...(input.stockItemId === undefined ? {} : { stockItemId: input.stockItemId }),
+          },
+          ...(input.description === undefined ? {} : { description: input.description }),
+        } : {}),
+      }),
+    },
+  )
+  if (!response.data) throw new Error('The server returned no updated menu item.')
+  const item = mapMenuItem(response.data)
+  if (!item) throw new Error('The server returned an invalid menu item.')
+  return { ...response, data: item }
 }
 
 export function deleteMenuItem(id: string) {

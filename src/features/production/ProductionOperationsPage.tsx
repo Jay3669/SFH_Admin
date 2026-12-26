@@ -599,7 +599,7 @@ export function BillingPosPage({
     const catalogItems = menuCatalog.flatMap((item): ProductionAvailabilityItem[] => {
       const availableItem = availabilityById.get(item.id)
       if (!availableItem?.isDailyActive) return []
-      const catalogImageUrl = item.imageUrl?.trim() || item.group?.imageUrl?.trim() || null
+      const catalogImageUrl = item.imageUrl?.trim() || null
       return [{
           ...availableItem,
           menuItemId: item.id,
@@ -953,7 +953,7 @@ export function BillingPosPage({
           <div className="operations-panel-heading">
             <div>
               <h2>Your order</h2>
-              <p>{cartItems.reduce((count, item) => count + cart[item.menuItemId], 0)} items · {cartItems.length} {cartItems.length === 1 ? 'variant' : 'variants'}</p>
+              <p>{cartItems.reduce((count, item) => count + cart[item.menuItemId], 0)} items · {cartItems.length} menu {cartItems.length === 1 ? 'item' : 'items'}</p>
             </div>
             <span className="operations-pos-cart-icon" aria-hidden="true">₹</span>
           </div>

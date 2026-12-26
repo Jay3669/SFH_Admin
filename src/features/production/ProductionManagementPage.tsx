@@ -10,7 +10,6 @@ import {
     Package,
     Search,
     Sparkles,
-    Trash2,
     Utensils,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -51,7 +50,7 @@ import type {
     Recipe,
     RecipeVersionInput,
 } from "./production.types";
-import MenuItemsCatalog, { type MenuGroupCard } from "./MenuItemsCatalog";
+import MenuItemsCatalog from "./MenuItemsCatalog";
 import "./production.css";
 
 type Tab = "menu" | "categories" | "recipes";
@@ -77,16 +76,6 @@ type IngredientDraft = {
     unit: string;
     preparationNotes: string;
     wastagePercentage: string;
-};
-
-type MenuVariantDraft = {
-    id?: string;
-    draftKey: number;
-    name: string;
-    price: string;
-    imageUrl: string;
-    fulfillmentType: "prepared" | "stock";
-    stockItemId: string;
 };
 
 const UNIT_OPTIONS = [
@@ -237,7 +226,6 @@ export function ProductionManagementPage({
     const [showRecipeForm, setShowRecipeForm] = useState(false);
     const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
     const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
-    const nextMenuVariantDraftKey = useRef(1);
     const [recipeSearch, setRecipeSearch] = useState("");
     const [recipeStatusFilter, setRecipeStatusFilter] = useState<
         "all" | "active" | "archived"
@@ -246,10 +234,9 @@ export function ProductionManagementPage({
     const [menuCategory, setMenuCategory] = useState("");
     const [menuDisplayOrder, setMenuDisplayOrder] = useState("1");
     const [menuDescription, setMenuDescription] = useState("");
-    const [menuHasVariants, setMenuHasVariants] = useState(false);
-    const [menuVariants, setMenuVariants] = useState<MenuVariantDraft[]>([
-        { draftKey: 0, name: "Standard", price: "", imageUrl: "", fulfillmentType: "prepared", stockItemId: "" },
-    ]);
+    const [menuPrice, setMenuPrice] = useState("");
+    const [menuFulfillmentType, setMenuFulfillmentType] = useState<"prepared" | "stock">("prepared");
+    const [menuStockItemId, setMenuStockItemId] = useState("");
     const [menuImageUrl, setMenuImageUrl] = useState("");
     const [menuVegetarian, setMenuVegetarian] = useState(false);
     const [recipeName, setRecipeName] = useState("");
@@ -265,40 +252,9 @@ export function ProductionManagementPage({
     ]);
     const canManage = user.role === "admin" || user.role === "manager";
     const isMenuView = view === "menu";
-    const menuGroups = (() => {
-        const groups = new Map<string, MenuGroupCard>();
-        menuItems.forEach((item) => {
-            const groupId = item.groupId || item.id;
-            const group = groups.get(groupId);
-            if (group) {
-                group.variants.push(item);
-                return;
-            }
-            groups.set(groupId, {
-                id: groupId,
-                name: item.group?.name ?? (
-                    item.variantName === "Standard"
-                        ? item.name
-                        : item.name.split(" - ")[0]
-                ),
-                category: item.group?.category ?? item.category ?? "Category unavailable",
-                displayOrder: item.group?.displayOrder ?? item.displayOrder ?? 0,
-                isVegetarian: item.group?.isVegetarian ?? item.isVegetarian,
-                description: item.group?.description ?? item.description,
-                imageUrl: item.group?.imageUrl ?? item.imageUrl,
-                variants: [item],
-            });
-        });
-        return [...groups.values()].map((group) => ({
-            ...group,
-            variants: [...group.variants].sort((left, right) =>
-                (left.variantName ?? left.name).localeCompare(right.variantName ?? right.name),
-            ),
-        }));
-    })();
-    const menuPageCount = Math.ceil(menuGroups.length / 10);
+    const menuPageCount = Math.ceil(menuItems.length / 10);
     const currentMenuPage = Math.min(menuPage, Math.max(menuPageCount, 1));
-    const visibleMenuGroups = menuGroups.slice(
+    const visibleMenuItems = menuItems.slice(
         (currentMenuPage - 1) * 10,
         currentMenuPage * 10,
     );
@@ -484,9 +440,9 @@ export function ProductionManagementPage({
         const nextIds = selectedItems.map((item) => item.id);
         setRecipeMenuItemIds(nextIds);
         if (selectedItems.length === 1) {
-            setRecipeName(selectedItems[0].group?.name ?? selectedItems[0].name);
+            setRecipeName(selectedItems[0].name);
         } else if (selectedItems.length > 1) {
-            setRecipeName(`${selectedItems[0].group?.name ?? selectedItems[0].name} Recipe`);
+            setRecipeName(`${selectedItems[0].name} Recipe`);
         } else {
             setRecipeName("");
         }
@@ -532,11 +488,9 @@ export function ProductionManagementPage({
         setMenuCategory("");
         setMenuDisplayOrder(String(nextMenuItemDisplayOrder(menuItems)));
         setMenuDescription("");
-        setMenuHasVariants(false);
-        nextMenuVariantDraftKey.current = 1;
-        setMenuVariants([
-            { draftKey: 0, name: "Standard", price: "", imageUrl: "", fulfillmentType: "prepared", stockItemId: "" },
-        ]);
+        setMenuPrice("");
+        setMenuFulfillmentType("prepared");
+        setMenuStockItemId("");
         setMenuImageUrl("");
         setMenuVegetarian(false);
         setShowMenuForm(true);
@@ -545,24 +499,14 @@ export function ProductionManagementPage({
 
     function startEditMenuItem(item: MenuItem) {
         setEditingMenuItem(item);
-        setMenuName(capitalizeFirstLetter(item.group?.name ?? item.name));
+        setMenuName(capitalizeFirstLetter(item.name));
         setMenuCategory(item.categoryId);
         setMenuDisplayOrder(String(item.displayOrder ?? 1));
         setMenuDescription(capitalizeFirstLetter(item.description || ""));
-        setMenuHasVariants(item.variantName !== "");
-        nextMenuVariantDraftKey.current = 1;
-        setMenuVariants([{
-            id: item.id,
-            draftKey: 0,
-            name: capitalizeFirstLetter(item.variantName ?? item.name),
-            price: String(item.price),
-            imageUrl: item.imageUrl && item.imageUrl !== item.group?.imageUrl
-                ? item.imageUrl
-                : "",
-            fulfillmentType: item.fulfillmentType ?? "prepared",
-            stockItemId: item.stockItemId ?? "",
-        }]);
-        setMenuImageUrl(item.group?.imageUrl ?? item.imageUrl ?? "");
+        setMenuPrice(String(item.price));
+        setMenuFulfillmentType(item.fulfillmentType ?? "prepared");
+        setMenuStockItemId(item.stockItemId ?? "");
+        setMenuImageUrl(item.imageUrl ?? "");
         setMenuVegetarian(item.isVegetarian ?? false);
         setShowMenuForm(true);
         void loadMenuCategoriesForForm(item.categoryId);
@@ -584,61 +528,26 @@ export function ProductionManagementPage({
         const commonInput = {
             name: menuName.trim(),
             categoryId: menuCategory,
+            categoryName: menuCategories.find((category) => category.id === menuCategory)?.name
+                ?? editingMenuItem?.category,
             displayOrder: Number(menuDisplayOrder),
             isVegetarian: menuVegetarian,
             description: menuDescription.trim() || null,
             imageUrl: menuImageUrl.trim() || null,
+            price: Number(menuPrice),
+            fulfillmentType: menuFulfillmentType,
+            stockItemId: menuFulfillmentType === "stock" ? menuStockItemId : null,
         };
-        const newVariants = menuVariants
-            .filter((variant) => !variant.id)
-            .map((variant) => ({
-                name: capitalizeFirstLetter(variant.name.trim()),
-                price: Number(variant.price),
-                imageUrl: variant.imageUrl.trim() || null,
-                fulfillmentType: variant.fulfillmentType,
-                stockItemId: variant.fulfillmentType === "stock"
-                    ? variant.stockItemId
-                    : null,
-            }));
         try {
             if (editingMenuItem) {
-                const variant =
-                    menuVariants.find((entry) => entry.id) ?? menuVariants[0];
                 await updateMenuItem(editingMenuItem.id, {
                     ...commonInput,
-                    variantName: capitalizeFirstLetter(variant.name.trim()),
-                    price: Number(variant.price),
-                    variantImageUrl: variant.imageUrl.trim() || null,
-                    fulfillmentType: variant.fulfillmentType,
-                    stockItemId: variant.fulfillmentType === "stock"
-                        ? variant.stockItemId
-                        : null,
-                    ...(newVariants.length ? { variants: newVariants } : {}),
+                    metadata: editingMenuItem.metadata,
                 });
                 setNotice("Menu item updated.");
             } else {
-                await createMenuItem({
-                    ...commonInput,
-                    ...(menuHasVariants ? {} : {
-                        price: Number(menuVariants[0].price),
-                        fulfillmentType: menuVariants[0].fulfillmentType,
-                        stockItemId: menuVariants[0].fulfillmentType === "stock"
-                            ? menuVariants[0].stockItemId
-                            : null,
-                    }),
-                    variants: menuHasVariants ? menuVariants.map((variant) => ({
-                        name: capitalizeFirstLetter(variant.name.trim()),
-                        price: Number(variant.price),
-                        imageUrl: variant.imageUrl.trim() || null,
-                        fulfillmentType: variant.fulfillmentType,
-                        stockItemId: variant.fulfillmentType === "stock"
-                            ? variant.stockItemId
-                            : null,
-                    })) : [],
-                });
-                setNotice(menuHasVariants
-                    ? "Menu item group and variants created."
-                    : "Menu item created.");
+                await createMenuItem(commonInput);
+                setNotice("Menu item created.");
             }
             closeMenuForm();
             refresh();
@@ -1097,260 +1006,65 @@ export function ProductionManagementPage({
                                                     required
                                                 />
                                             </label>
-                                            {!editingMenuItem && (
-                                                <label className="production-checkbox production-span-two">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={menuHasVariants}
-                                                        onChange={(event) => {
-                                                            const checked = event.target.checked;
-                                                            setMenuHasVariants(checked);
-                                                            if (checked) {
-                                                                setMenuVariants((current) => current.map((variant, index) =>
-                                                                    index === 0 && !variant.name.trim()
-                                                                        ? { ...variant, name: "Standard" }
-                                                                        : variant,
-                                                                ));
-                                                            }
-                                                        }}
-                                                    />
-                                                    This item has variants
-                                                </label>
-                                            )}
-                                            {!editingMenuItem && !menuHasVariants && (
-                                                <section className="production-variant-section production-span-two">
-                                                    <div className="production-variant-fields">
-                                                        <label>
-                                                            Price (₹)
-                                                            <input
-                                                                type="number"
-                                                                min="0"
-                                                                step="0.01"
-                                                                value={menuVariants[0].price}
-                                                                onChange={(event) => setMenuVariants((current) =>
-                                                                    current.map((variant, index) =>
-                                                                        index === 0
-                                                                            ? { ...variant, price: event.target.value }
-                                                                            : variant,
-                                                                    ),
-                                                                )}
-                                                                required
-                                                            />
-                                                        </label>
-                                                        <label className="production-variant-fulfillment">
-                                                            Fulfillment
+                                            <section className="production-menu-item-section production-span-two">
+                                                <div className="production-menu-item-fields">
+                                                    <label>
+                                                        Price (INR)
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            step="0.01"
+                                                            value={menuPrice}
+                                                            onChange={(event) => setMenuPrice(event.target.value)}
+                                                            required
+                                                        />
+                                                    </label>
+                                                    <label className="production-menu-item-fulfillment">
+                                                        Fulfillment
+                                                        <AppSelect
+                                                            value={menuFulfillmentType}
+                                                            disabled={Boolean(editingMenuItem)}
+                                                            onChange={(event) => {
+                                                                setMenuFulfillmentType(event.target.value as "prepared" | "stock");
+                                                                setMenuStockItemId("");
+                                                            }}
+                                                            options={[
+                                                                { value: "prepared", label: "Prepared food" },
+                                                                { value: "stock", label: "Stock-backed item" },
+                                                            ]}
+                                                        />
+                                                        <small className="production-fulfillment-help">
+                                                            {menuFulfillmentType === "prepared"
+                                                                ? "Made in batches from a recipe."
+                                                                : "Sold directly from inventory; one unit is deducted per sale."}
+                                                        </small>
+                                                    </label>
+                                                    {menuFulfillmentType === "stock" && (
+                                                        <label className="production-menu-item-fulfillment">
+                                                            Stock item
                                                             <AppSelect
-                                                                value={menuVariants[0].fulfillmentType}
-                                                                onChange={(event) => setMenuVariants((current) =>
-                                                                    current.map((variant, index) =>
-                                                                        index === 0
-                                                                            ? {
-                                                                                ...variant,
-                                                                                fulfillmentType: event.target.value as "prepared" | "stock",
-                                                                                stockItemId: "",
-                                                                            }
-                                                                            : variant,
-                                                                    ),
-                                                                )}
+                                                                value={menuStockItemId}
+                                                                disabled={Boolean(editingMenuItem)}
+                                                                onChange={(event) => setMenuStockItemId(event.target.value)}
+                                                                required
                                                                 options={[
-                                                                    { value: "prepared", label: "Prepared food" },
-                                                                    { value: "stock", label: "Stock-backed item" },
+                                                                    { value: "", label: "Select stock item" },
+                                                                    ...(menuStockItemId && !activeStockItems.some((stockItem) => stockItem.id === menuStockItemId)
+                                                                        ? [{ value: menuStockItemId, label: "Current stock item" }]
+                                                                        : []),
+                                                                    ...activeStockItems.map((stockItem) => ({
+                                                                        value: stockItem.id,
+                                                                        label: `${stockItem.name} (${stockItem.unit})`,
+                                                                    })),
                                                                 ]}
                                                             />
+                                                            <small className="production-fulfillment-help">
+                                                                One unit is deducted from this item for every sale.
+                                                            </small>
                                                         </label>
-                                                        {menuVariants[0].fulfillmentType === "stock" && (
-                                                            <label className="production-variant-fulfillment">
-                                                                Stock item
-                                                                <AppSelect
-                                                                    value={menuVariants[0].stockItemId}
-                                                                    onChange={(event) => setMenuVariants((current) =>
-                                                                        current.map((variant, index) =>
-                                                                            index === 0
-                                                                                ? { ...variant, stockItemId: event.target.value }
-                                                                                : variant,
-                                                                        ),
-                                                                    )}
-                                                                    required
-                                                                    options={[
-                                                                        { value: "", label: "Select stock item" },
-                                                                        ...activeStockItems.map((stockItem) => ({
-                                                                            value: stockItem.id,
-                                                                            label: `${stockItem.name} (${stockItem.unit})`,
-                                                                        })),
-                                                                    ]}
-                                                                />
-                                                            </label>
-                                                        )}
-                                                    </div>
-                                                </section>
-                                            )}
-                                            {(editingMenuItem || menuHasVariants) && (
-                                                <section className="production-variant-section production-span-two">
-                                                <div className="production-variant-heading">
-                                                    <div>
-                                                        <h4>Variants and prices</h4>
-                                                        <p>Add sizes or options and set how each one is fulfilled.</p>
-                                                    </div>
-                                                    <button
-                                                        type="button"
-                                                        className="production-button production-button-secondary"
-                                                        onClick={() => setMenuVariants((current) => [
-                                                            {
-                                                                draftKey: nextMenuVariantDraftKey.current++,
-                                                                name: "",
-                                                                price: "",
-                                                                imageUrl: "",
-                                                                fulfillmentType: "prepared",
-                                                                stockItemId: "",
-                                                            },
-                                                            ...current,
-                                                        ])}
-                                                    >
-                                                        <Icon name="add" size={16} />
-                                                        Add variant
-                                                    </button>
+                                                    )}
                                                 </div>
-                                                {menuVariants.map((variant, index) => (
-                                                    <div
-                                                        key={variant.id ?? variant.draftKey}
-                                                        className="production-variant-card"
-                                                    >
-                                                        <div className="production-variant-card-heading">
-                                                            <strong>Variant {index + 1}</strong>
-                                                            {!variant.id && menuVariants.length > 1 && (
-                                                                <button
-                                                                    type="button"
-                                                                    className="production-variant-remove"
-                                                                    onClick={() => setMenuVariants((current) =>
-                                                                        current.filter((_, entryIndex) => entryIndex !== index),
-                                                                    )}
-                                                                    aria-label={`Remove variant ${variant.name || index + 1}`}
-                                                                    title={`Remove variant ${variant.name || index + 1}`}
-                                                                >
-                                                                    <Trash2 size={15} aria-hidden="true" />
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                        <div className="production-variant-fields">
-                                                            <label>
-                                                                Variant name
-                                                                <input
-                                                                    value={variant.name}
-                                                                    onChange={(event) => setMenuVariants((current) =>
-                                                                        current.map((entry, entryIndex) =>
-                                                                            entryIndex === index
-                                                                                ? { ...entry, name: capitalizeFirstLetter(event.target.value) }
-                                                                                : entry,
-                                                                        ),
-                                                                    )}
-                                                                    placeholder="e.g. Regular, 250 ml"
-                                                                    required
-                                                                    maxLength={80}
-                                                                />
-                                                            </label>
-                                                            <label>
-                                                                Price (₹)
-                                                                <input
-                                                                    type="number"
-                                                                    min="0"
-                                                                    step="0.01"
-                                                                    value={variant.price}
-                                                                    onChange={(event) => setMenuVariants((current) =>
-                                                                        current.map((entry, entryIndex) =>
-                                                                            entryIndex === index
-                                                                                ? { ...entry, price: event.target.value }
-                                                                                : entry,
-                                                                        ),
-                                                                    )}
-                                                                    required
-                                                                />
-                                                            </label>
-                                                            <label className="production-variant-image-field">
-                                                                Variant image URL
-                                                                <input
-                                                                    type="url"
-                                                                    value={variant.imageUrl}
-                                                                    onChange={(event) => setMenuVariants((current) =>
-                                                                        current.map((entry, entryIndex) =>
-                                                                            entryIndex === index
-                                                                                ? { ...entry, imageUrl: event.target.value }
-                                                                                : entry,
-                                                                        ),
-                                                                    )}
-                                                                    placeholder="https://example.com/variant.jpg"
-                                                                    maxLength={2048}
-                                                                />
-                                                                <small className="production-fulfillment-help">
-                                                                    Optional. Leave blank to use the main menu item image.
-                                                                </small>
-                                                                {variant.imageUrl.trim() && (
-                                                                    <img
-                                                                        className="production-variant-image-preview"
-                                                                        src={variant.imageUrl.trim()}
-                                                                        alt={`${variant.name || `Variant ${index + 1}`} image preview`}
-                                                                        onError={(event) => {
-                                                                            event.currentTarget.hidden = true;
-                                                                        }}
-                                                                    />
-                                                                )}
-                                                            </label>
-                                                            <label className="production-variant-fulfillment">
-                                                                Fulfillment
-                                                                <AppSelect
-                                                                    value={variant.fulfillmentType}
-                                                                    onChange={(event) => setMenuVariants((current) =>
-                                                                        current.map((entry, entryIndex) =>
-                                                                            entryIndex === index
-                                                                                ? {
-                                                                                    ...entry,
-                                                                                    fulfillmentType: event.target.value as "prepared" | "stock",
-                                                                                    stockItemId: "",
-                                                                                }
-                                                                                : entry,
-                                                                        ),
-                                                                    )}
-                                                                    options={[
-                                                                        { value: "prepared", label: "Prepared food" },
-                                                                        { value: "stock", label: "Stock-backed item" },
-                                                                    ]}
-                                                                />
-                                                                <small className="production-fulfillment-help">
-                                                                    {variant.fulfillmentType === "prepared"
-                                                                        ? "Made in batches from a recipe."
-                                                                        : "Sold directly from inventory; one unit is deducted per sale."}
-                                                                </small>
-                                                            </label>
-                                                            {variant.fulfillmentType === "stock" && (
-                                                                <label className="production-variant-fulfillment">
-                                                                    Stock item
-                                                                    <AppSelect
-                                                                        value={variant.stockItemId}
-                                                                        onChange={(event) => setMenuVariants((current) =>
-                                                                            current.map((entry, entryIndex) =>
-                                                                                entryIndex === index
-                                                                                    ? { ...entry, stockItemId: event.target.value }
-                                                                                    : entry,
-                                                                            ),
-                                                                        )}
-                                                                        required
-                                                                        options={[
-                                                                            { value: "", label: "Select stock item" },
-                                                                            ...activeStockItems.map((stockItem) => ({
-                                                                                value: stockItem.id,
-                                                                                label: `${stockItem.name} (${stockItem.unit})`,
-                                                                            })),
-                                                                        ]}
-                                                                    />
-                                                                    <small className="production-fulfillment-help">
-                                                                        One unit is deducted from this item for every sale.
-                                                                    </small>
-                                                                </label>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                                </section>
-                                            )}
+                                            </section>
                                             <label className="production-span-two">
                                                 Image URL
                                                 <input
@@ -1405,7 +1119,7 @@ export function ProductionManagementPage({
                                     </Dialog>
                                 )}
                                 <MenuItemsCatalog
-                                    groups={visibleMenuGroups}
+                                    items={visibleMenuItems}
                                     recipes={recipes}
                                     canManage={canManage}
                                     saving={saving}
@@ -1413,12 +1127,12 @@ export function ProductionManagementPage({
                                     onToggle={(item) => void toggleMenuItem(item)}
                                     onDelete={removeMenuItem}
                                 />
-                                {menuGroups.length > 0 && (
+                                {menuItems.length > 0 && (
                                     <TablePagination
                                         page={currentMenuPage}
                                         pageCount={Math.max(menuPageCount, 1)}
                                         alwaysShow
-                                        label={`${menuGroups.length} menu groups`}
+                                        label={`${menuItems.length} menu items`}
                                         onPageChange={setMenuPage}
                                     />
                                 )}
@@ -2012,7 +1726,7 @@ export function ProductionManagementPage({
                                                                 value={recipeAvailableMenuItems
                                                                     .map((item) => ({
                                                                         value: item.id,
-                                                                        label: item.variantName || item.name,
+                                                                        label: item.name,
                                                                     }))
                                                                     .filter((option) => recipeMenuItemIds.includes(option.value))}
                                                                 onChange={(selectedOptions) =>
@@ -2022,7 +1736,7 @@ export function ProductionManagementPage({
                                                                 }
                                                                 options={recipeAvailableMenuItems.map((item) => ({
                                                                     value: item.id,
-                                                                    label: item.variantName || item.name,
+                                                                    label: item.name,
                                                                 }))}
                                                             />
                                                             <small>
@@ -2057,9 +1771,7 @@ export function ProductionManagementPage({
                                                                     {selectedRecipeMenuItems.length} menu {selectedRecipeMenuItems.length === 1 ? "item" : "items"}
                                                                 </strong>
                                                                 <small>
-                                                                    {selectedRecipeMenuItems
-                                                                        .map((item) => `${item.group?.name ?? item.name}${item.variantName !== "Standard" ? ` (${item.variantName})` : ""}`)
-                                                                        .join(", ")}
+                                                                    {selectedRecipeMenuItems.map((item) => item.name).join(", ")}
                                                                 </small>
                                                             </div>
                                                         </div>

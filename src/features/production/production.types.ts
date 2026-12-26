@@ -7,20 +7,8 @@ export type MenuItem = {
   id: string
   itemCode?: string
   name: string
-  groupId?: string
-  variantName?: string
   fulfillmentType?: 'prepared' | 'stock'
   stockItemId?: string | null
-  group?: {
-    id: string
-    name: string
-    category?: string
-    categoryId: string
-    displayOrder?: number
-    isVegetarian?: boolean
-    description: string | null
-    imageUrl: string | null
-  }
   category?: string
   categoryId: string
   displayOrder?: number
@@ -29,6 +17,7 @@ export type MenuItem = {
   description: string | null
   imageUrl: string | null
   isActive: boolean
+  metadata?: Record<string, unknown>
 }
 
 export type MenuCategory = {
