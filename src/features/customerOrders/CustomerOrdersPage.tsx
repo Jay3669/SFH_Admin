@@ -72,6 +72,7 @@ export function CustomerOrdersPage({
 
   useEffect(() => {
     let active = true
+    let initialLoad = true
     const refreshOrders = async () => {
       try {
         const nextOrders = await getCustomerOrders()
@@ -82,6 +83,11 @@ export function CustomerOrdersPage({
       } catch (loadError) {
         if (active) {
           setError(loadError instanceof Error ? loadError.message : 'Customer orders could not be loaded.')
+        }
+      } finally {
+        if (active && initialLoad) {
+          initialLoad = false
+          setLoading(false)
         }
       }
     }
