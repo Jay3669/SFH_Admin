@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { CalendarDays, CircleDollarSign, CreditCard, ReceiptText, ShoppingBag } from 'lucide-react'
 import { AdminLayout } from '../../layouts/AdminLayout'
 import { AppSelect } from '../../components/common/AppSelect'
@@ -193,6 +193,41 @@ export function SettingsPage({
           branch.branchId === branchId ? { ...branch, ...update } : branch),
       },
     }))
+  }
+
+  function selectQrImage(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Choose a JPEG, PNG, or WebP QR image.')
+      return
+    }
+    if (file.size > 500 * 1024) {
+      setError('The QR image must be no larger than 500 KB.')
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        setError('The QR image could not be read. Choose it again and retry.')
+        return
+      }
+      const imageData = reader.result
+      setSettings((current) => ({
+        ...current,
+        customerOrdering: {
+          ...current.customerOrdering,
+          upi: { ...current.customerOrdering.upi, qrImageUrl: imageData },
+        },
+      }))
+      setError('')
+    }
+    reader.onerror = () => setError('The QR image could not be read. Choose it again and retry.')
+    reader.readAsDataURL(file)
   }
 
   function setNumericDraft(key: string, value: string, updateValue: (value: number) => void) {
@@ -439,17 +474,28 @@ export function SettingsPage({
                       autoComplete="off"
                     />
                   </label>
-                  <label>QR image URL
+                  <label className="settings-qr-upload">QR image
                     <input
-                      type="url"
-                      value={settings.customerOrdering.upi.qrImageUrl}
-                      onChange={(event) => updateCustomerOrdering({
-                        upi: { ...settings.customerOrdering.upi, qrImageUrl: event.target.value },
-                      })}
-                      maxLength={2048}
-                      placeholder="https://…"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={selectQrImage}
                     />
+                    <small>Upload JPEG, PNG, or WebP (maximum 500 KB).</small>
                   </label>
+                  {settings.customerOrdering.upi.qrImageUrl && (
+                    <div className="settings-qr-preview">
+                      <img src={settings.customerOrdering.upi.qrImageUrl} alt="UPI QR code preview" />
+                      <button
+                        className="settings-remove-button"
+                        type="button"
+                        onClick={() => updateCustomerOrdering({
+                          upi: { ...settings.customerOrdering.upi, qrImageUrl: '' },
+                        })}
+                      >
+                        Remove QR image
+                      </button>
+                    </div>
+                  )}
                   <label className="settings-wide-field">Payment instructions
                     <textarea
                       value={settings.customerOrdering.upi.instructions}
