@@ -5,6 +5,7 @@ import { dashboardPath, routes } from '../../../app/router/routes'
 import {
     Banknote,
     BarChart3,
+    BadgePercent,
     Boxes,
     Building2,
     ChefHat,
@@ -173,6 +174,15 @@ export function Sidebar({
                         title="Home banners"
                     >
                         <Image size={18} className="side-icon" aria-hidden="true" /> Home banners
+                    </NavLink>
+                )}
+                {userRole === 'admin' && (
+                    <NavLink
+                        className={({ isActive }) => `side-link${isActive ? ' side-link-active' : ''}`}
+                        to={routes.promotions}
+                        title="Promotional campaigns"
+                    >
+                        <BadgePercent size={18} className="side-icon" aria-hidden="true" /> Promotions
                     </NavLink>
                 )}
                 {userRole !== 'admin' && can('team:read') && (

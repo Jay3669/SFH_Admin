@@ -10,6 +10,7 @@ export const routes = {
   billingPos: '/admin/pos',
   customerOrders: '/admin/customer-orders',
   homeBanners: '/admin/home-banners',
+  promotions: '/admin/promotions',
   billHistory: '/admin/production/bills',
   salesReports: '/admin/sales-reports',
   reports: '/admin/reports',

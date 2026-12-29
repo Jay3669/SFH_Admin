@@ -16,6 +16,7 @@ import { ExpenseManagementPage } from '../../features/expenses/ExpenseManagement
 import { CashDrawerManagementPage } from '../../features/cashDrawer/CashDrawerManagementPage'
 import { CustomerOrdersPage } from '../../features/customerOrders/CustomerOrdersPage'
 import { HomeBannersPage } from '../../features/homeBanners/HomeBannersPage'
+import { PromotionsPage } from '../../features/promotions/PromotionsPage'
 import { LoginPage } from '../../features/auth/LoginPage'
 import { AuthLayout } from '../../layouts/AuthLayout/AuthLayout'
 import { useAuth } from '../../hooks/useAuth'
@@ -120,6 +121,14 @@ export function AppRouter() {
           element={
             <RoleBasedRoute allowedRoles={['admin']}>
               {user && <HomeBannersPage user={user} onLogout={signOut} />}
+            </RoleBasedRoute>
+          }
+        />
+        <Route
+          path={routes.promotions}
+          element={
+            <RoleBasedRoute allowedRoles={['admin']}>
+              {user && <PromotionsPage user={user} onLogout={signOut} />}
             </RoleBasedRoute>
           }
         />
