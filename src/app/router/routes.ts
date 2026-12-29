@@ -9,6 +9,7 @@ export const routes = {
   dailyProduction: '/admin/daily-production',
   billingPos: '/admin/pos',
   customerOrders: '/admin/customer-orders',
+  homeBanners: '/admin/home-banners',
   billHistory: '/admin/production/bills',
   salesReports: '/admin/sales-reports',
   reports: '/admin/reports',

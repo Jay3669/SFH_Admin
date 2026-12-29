@@ -11,6 +11,7 @@ import {
     ClipboardList,
     CookingPot,
     LayoutDashboard,
+    Image,
     ReceiptText,
     Settings,
     ShoppingCart,
@@ -163,6 +164,15 @@ export function Sidebar({
                         title="Branch management"
                     >
                         <Building2 size={17} className="side-icon" /> Branch management
+                    </NavLink>
+                )}
+                {userRole === 'admin' && (
+                    <NavLink
+                        className={({ isActive }) => `side-link${isActive ? ' side-link-active' : ''}`}
+                        to={routes.homeBanners}
+                        title="Home banners"
+                    >
+                        <Image size={18} className="side-icon" aria-hidden="true" /> Home banners
                     </NavLink>
                 )}
                 {userRole !== 'admin' && can('team:read') && (
