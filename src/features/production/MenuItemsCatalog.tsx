@@ -6,6 +6,7 @@ import type { MenuItem, Recipe } from "./production.types";
 type MenuItemsCatalogProps = {
     items: MenuItem[];
     recipes: Recipe[];
+    emptyMessage: string;
     canManage: boolean;
     saving: boolean;
     onEdit: (item: MenuItem) => void;
@@ -23,6 +24,7 @@ const moneyText = (value: number | string) =>
 export default function MenuItemsCatalog({
     items,
     recipes,
+    emptyMessage,
     canManage,
     saving,
     onEdit,
@@ -118,7 +120,7 @@ export default function MenuItemsCatalog({
             })}
             {items.length === 0 && (
                 <div className="production-empty production-menu-empty menu-group-empty">
-                    Add menu items to start building your menu.
+                    {emptyMessage}
                 </div>
             )}
         </div>

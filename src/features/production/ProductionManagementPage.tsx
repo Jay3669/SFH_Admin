@@ -35,9 +35,9 @@ import {
     deleteMenuCategory,
     deleteMenuItem,
     getActiveStockItems,
+    getAllMenuItems,
     getMenuCategories,
     getMenuCategory,
-    getMenuItems,
     getRecipes,
     setRecipeArchived,
     updateMenuCategory,
@@ -208,6 +208,7 @@ export function ProductionManagementPage({
     const [categoryIsActive, setCategoryIsActive] = useState(true);
     const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
     const [menuPage, setMenuPage] = useState(1);
+    const [menuStatus, setMenuStatus] = useState<"active" | "inactive">("active");
     const [recipes, setRecipes] = useState<Recipe[]>([]);
     const [stockItems, setStockItems] = useState<StockItem[]>([]);
     const [menuCategoriesLoading, setMenuCategoriesLoading] = useState(false);
@@ -252,9 +253,14 @@ export function ProductionManagementPage({
     ]);
     const canManage = user.role === "admin" || user.role === "manager";
     const isMenuView = view === "menu";
-    const menuPageCount = Math.ceil(menuItems.length / 10);
+    const activeMenuItemCount = menuItems.filter((item) => item.isActive).length;
+    const inactiveMenuItemCount = menuItems.length - activeMenuItemCount;
+    const filteredMenuItems = menuItems.filter((item) =>
+        menuStatus === "active" ? item.isActive : !item.isActive,
+    );
+    const menuPageCount = Math.ceil(filteredMenuItems.length / 10);
     const currentMenuPage = Math.min(menuPage, Math.max(menuPageCount, 1));
-    const visibleMenuItems = menuItems.slice(
+    const visibleMenuItems = filteredMenuItems.slice(
         (currentMenuPage - 1) * 10,
         currentMenuPage * 10,
     );
@@ -299,13 +305,13 @@ export function ProductionManagementPage({
     useEffect(() => {
         let active = true;
         Promise.all([
-            getMenuItems(),
+            getAllMenuItems(),
             getRecipes("all"),
             getActiveStockItems(),
         ])
             .then(([menusResponse, recipesResponse, stockResponse]) => {
                 if (!active) return;
-                setMenuItems(menusResponse.data ?? []);
+                setMenuItems(menusResponse);
                 setRecipes(recipesResponse.data ?? []);
                 setStockItems(stockResponse.data ?? []);
             })
@@ -896,6 +902,32 @@ export function ProductionManagementPage({
                                         </button>
                                     )}
                                 </div>
+                                <nav className="production-tabs" role="tablist" aria-label="Menu item status">
+                                    <button
+                                        type="button"
+                                        className={menuStatus === "active" ? "production-tab active" : "production-tab"}
+                                        role="tab"
+                                        aria-selected={menuStatus === "active"}
+                                        onClick={() => {
+                                            setMenuStatus("active");
+                                            setMenuPage(1);
+                                        }}
+                                    >
+                                        Active ({activeMenuItemCount})
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={menuStatus === "inactive" ? "production-tab active" : "production-tab"}
+                                        role="tab"
+                                        aria-selected={menuStatus === "inactive"}
+                                        onClick={() => {
+                                            setMenuStatus("inactive");
+                                            setMenuPage(1);
+                                        }}
+                                    >
+                                        Inactive ({inactiveMenuItemCount})
+                                    </button>
+                                </nav>
                                 {showMenuForm && (
                                     <Dialog
                                         open
@@ -1121,18 +1153,21 @@ export function ProductionManagementPage({
                                 <MenuItemsCatalog
                                     items={visibleMenuItems}
                                     recipes={recipes}
+                                    emptyMessage={menuStatus === "active"
+                                        ? "No active menu items. Add a menu item or activate one from the Inactive tab."
+                                        : "No inactive menu items."}
                                     canManage={canManage}
                                     saving={saving}
                                     onEdit={startEditMenuItem}
                                     onToggle={(item) => void toggleMenuItem(item)}
                                     onDelete={removeMenuItem}
                                 />
-                                {menuItems.length > 0 && (
+                                {filteredMenuItems.length > 0 && (
                                     <TablePagination
                                         page={currentMenuPage}
                                         pageCount={Math.max(menuPageCount, 1)}
                                         alwaysShow
-                                        label={`${menuItems.length} menu items`}
+                                        label={`${filteredMenuItems.length} ${menuStatus} menu items`}
                                         onPageChange={setMenuPage}
                                     />
                                 )}

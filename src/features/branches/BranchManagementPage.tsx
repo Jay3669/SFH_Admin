@@ -23,6 +23,27 @@ const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'The branch request could not be completed.'
 const normalizeBranchCode = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, '')
 
+function SettingSwitch({
+  checked,
+  label,
+  onChange,
+}: {
+  checked: boolean
+  label: string
+  onChange: () => void
+}) {
+  return (
+    <button
+      className="sfh-switch"
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={onChange}
+    />
+  )
+}
+
 export function BranchManagementPage({
   user,
   onLogout,
@@ -354,6 +375,15 @@ function BranchDialog({
   const [phone, setPhone] = useState(normalizePhoneInput(branch?.phone ?? ''))
   const [email, setEmail] = useState(branch?.email ?? '')
   const [address, setAddress] = useState(capitalizeFirstLetter(branch?.address ?? ''))
+  const [latitude, setLatitude] = useState(branch?.latitude?.toString() ?? '')
+  const [longitude, setLongitude] = useState(branch?.longitude?.toString() ?? '')
+  const [deliveryEnabled, setDeliveryEnabled] = useState(branch?.deliveryEnabled ?? false)
+  const [deliveryRadiusKm, setDeliveryRadiusKm] = useState(branch?.deliveryRadiusKm?.toString() ?? '0')
+  const [deliveryCharge, setDeliveryCharge] = useState(branch?.deliveryCharge?.toString() ?? '0')
+  const [freeDeliveryMinimum, setFreeDeliveryMinimum] = useState(branch?.freeDeliveryMinimum?.toString() ?? '0')
+  const [temporarilyUnavailable, setTemporarilyUnavailable] = useState(branch?.temporarilyUnavailable ?? false)
+  const [estimatedDeliveryMin, setEstimatedDeliveryMin] = useState(branch?.estimatedDeliveryMin?.toString() ?? '30')
+  const [estimatedDeliveryMax, setEstimatedDeliveryMax] = useState(branch?.estimatedDeliveryMax?.toString() ?? '45')
   const [codeLoading, setCodeLoading] = useState(!branch)
   const [codeError, setCodeError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -400,6 +430,18 @@ function BranchDialog({
         address: capitalizeFirstLetter(address.trim()) || null,
         phone: normalizedPhone || null,
         email: normalizedEmail || null,
+        latitude: latitude.trim() ? Number(latitude) : null,
+        longitude: longitude.trim() ? Number(longitude) : null,
+        deliveryEnabled,
+        deliveryRadiusKm: Number(deliveryRadiusKm || 0),
+        deliveryPolygon: branch?.deliveryPolygon ?? null,
+        operatingHours: branch?.operatingHours ?? {},
+        temporarilyUnavailable,
+        temporaryUnavailableReason: branch?.temporaryUnavailableReason ?? null,
+        deliveryCharge: Number(deliveryCharge || 0),
+        freeDeliveryMinimum: Number(freeDeliveryMinimum || 0),
+        estimatedDeliveryMin: Number(estimatedDeliveryMin || 30),
+        estimatedDeliveryMax: Number(estimatedDeliveryMax || 45),
       }, branch)
     } catch (requestError) {
       setSaveError(errorMessage(requestError))
@@ -459,6 +501,42 @@ function BranchDialog({
               value={address}
               onChange={(event) => setAddress(capitalizeFirstLetter(event.target.value))}
             />
+          </label>
+          <label>
+            Latitude
+            <AppTextField type="number" value={latitude} onChange={(event) => setLatitude(event.target.value)} />
+          </label>
+          <label>
+            Longitude
+            <AppTextField type="number" value={longitude} onChange={(event) => setLongitude(event.target.value)} />
+          </label>
+          <label>
+            Delivery radius (km)
+            <AppTextField type="number" value={deliveryRadiusKm} onChange={(event) => setDeliveryRadiusKm(event.target.value)} />
+          </label>
+          <label>
+            Delivery charge
+            <AppTextField type="number" value={deliveryCharge} onChange={(event) => setDeliveryCharge(event.target.value)} />
+          </label>
+          <label>
+            Free delivery minimum
+            <AppTextField type="number" value={freeDeliveryMinimum} onChange={(event) => setFreeDeliveryMinimum(event.target.value)} />
+          </label>
+          <label>
+            ETA minimum (minutes)
+            <AppTextField type="number" value={estimatedDeliveryMin} onChange={(event) => setEstimatedDeliveryMin(event.target.value)} />
+          </label>
+          <label>
+            ETA maximum (minutes)
+            <AppTextField type="number" value={estimatedDeliveryMax} onChange={(event) => setEstimatedDeliveryMax(event.target.value)} />
+          </label>
+          <label>
+            <span>Delivery enabled</span>
+            <SettingSwitch checked={deliveryEnabled} label="Delivery enabled" onChange={() => setDeliveryEnabled((value) => !value)} />
+          </label>
+          <label>
+            <span>Temporarily unavailable</span>
+            <SettingSwitch checked={temporarilyUnavailable} label="Temporarily unavailable" onChange={() => setTemporarilyUnavailable((value) => !value)} />
           </label>
         </div>
         {(saveError || codeError) && (
